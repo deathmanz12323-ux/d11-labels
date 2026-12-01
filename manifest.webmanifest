@@ -12,8 +12,49 @@
   "background_color": "#E9ECEE",
   "theme_color": "#1B2127",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "הדפס שוב",
+      "short_name": "הדפס שוב",
+      "description": "הדפסה חוזרת של המדבקה האחרונה",
+      "url": "./index.html?do=reprint",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "הדפס עם השעה עכשיו",
+      "short_name": "שעה עכשיו",
+      "description": "המדבקה האחרונה עם תאריך ושעה עדכניים",
+      "url": "./index.html?do=reprint-live",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

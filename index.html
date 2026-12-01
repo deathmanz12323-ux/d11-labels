@@ -89,6 +89,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .fitem .fi-sample{display:block;font-size:22px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .fitem .fi-name{display:block;font-size:12px;color:var(--muted);font-family:system-ui,Arial,sans-serif}
 .fitem .fi-del{width:30px;height:30px;border:0;border-radius:50%;background:var(--soft);cursor:pointer;flex:none;display:grid;place-items:center}
+.lastjob{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.lastjob canvas{image-rendering:pixelated;background:#fff;border-radius:3px;box-shadow:0 0 0 1px var(--line);max-width:150px;flex:none}
 .calib{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin:12px 0 10px}
 .calname{font-size:12.5px;color:var(--muted)}
 .stepper{display:flex;align-items:center;gap:6px}
@@ -203,7 +205,7 @@ dialog::backdrop{background:rgba(27,33,39,.45)}
   .panel{overflow:visible}
 }
 @media (max-width:900px){.tb .short{display:inline}}
-@media (max-width:480px){.brand{display:none}.chip{max-width:112px;padding:0 9px;min-width:0}.topbar .sep{display:none}.btn-print{padding:0 10px}}
+@media (max-width:480px){#btnRedo{display:none}.brand{display:none}.chip{max-width:112px;padding:0 9px;min-width:0}.topbar .sep{display:none}.btn-print{padding:0 10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -219,6 +221,7 @@ dialog::backdrop{background:rgba(27,33,39,.45)}
     <button class="tb" id="btnInstall" hidden><span data-icon="install"></span><span class="lbl" data-i18n="install"></span></button>
     <button class="tb" id="btnLang"></button>
     <button class="chip" id="btnConnect"><span class="dot" id="stDot"></span><span class="txt" id="stText"></span></button>
+    <button class="tb icon" id="btnReprint" data-i18n-title="reprintTitle"><span data-icon="repeat"></span></button>
     <button class="btn-print" id="btnPrint"><span data-icon="print"></span><span id="printLbl" data-i18n="print"></span></button>
   </header>
 
@@ -563,6 +566,21 @@ dialog::backdrop{background:rgba(27,33,39,.45)}
         </div>
         <p class="note" id="batchInfo"></p>
         <div class="row" style="margin-top:12px"><button class="btn dark bigprint" id="btnPrint2"><span data-icon="print"></span><span data-i18n="print"></span></button></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="reprintH"></h3>
+        <div id="lastJobBox" class="lastjob"><canvas id="lastJobImg"></canvas><span id="lastJobInfo" class="note" style="margin:0"></span></div>
+        <div class="row">
+          <button class="btn" id="btnReprintExact"><span data-icon="repeat"></span><span data-i18n="reprintExact"></span></button>
+          <button class="btn" id="btnReprintLive"><span data-icon="clock"></span><span data-i18n="reprintLive"></span></button>
+        </div>
+        <label class="chk" style="margin-top:12px"><input type="checkbox" id="chkReprintLive"> <span data-i18n="reprintTopLive"></span></label>
+        <p class="note" data-i18n="reprintShortcutNote"></p>
+        <h3 style="margin-top:16px" data-i18n="btnH"></h3>
+        <p class="note" style="margin-top:0" data-i18n="btnNote"></p>
+        <div class="row"><button class="btn" id="btnLearn"><span data-icon="target"></span><span data-i18n="btnLearn"></span></button></div>
+        <p class="note" id="btnStatus"></p>
+        <label class="chk" id="btnEnableRow" style="margin-top:8px"><input type="checkbox" id="chkBtnEnable"> <span data-i18n="btnEnable"></span></label>
       </div>
       <div class="sec">
         <h3 data-i18n="calib"></h3>
@@ -1048,6 +1066,12 @@ he: {
   looksH:'מראה הכלי', themeAuto:'לפי המכשיר', themeLight:'בהיר', themeDark:'כהה', accentLbl:'צבע הדגשה',
   lc:{white:'לבן',pink:'ורוד',blue:'כחול',yellow:'צהוב',green:'ירוק',orange:'כתום',purple:'סגול',transparent:'שקוף'},
   ac:{yellow:'צהוב',green:'ירוק',pink:'ורוד',blue:'כחול',orange:'כתום',purple:'סגול'},
+  reprintTitle:'הדפס שוב את המדבקה האחרונה', reprintH:'הדפסה חוזרת', reprintExact:'הדפס שוב בדיוק', reprintLive:'הדפס שוב עם שעה עדכנית',
+  reprintTopLive:'כפתור ההדפסה החוזרת למעלה מעדכן תאריך ושעה', reprintShortcutNote:'באפליקציה המותקנת: לחיצה ארוכה על האייקון במסך הבית מציגה "הדפס שוב" ו"שעה עכשיו".',
+  lastJob:'הודפס לאחרונה ב-{t}: {d}', lastJobNone:'עוד לא הודפסה מדבקה. אם אין מדבקה קודמת, "שעה עדכנית" מדפיסה את התאריך והשעה עכשיו.', reprinted:'הודפס שוב',
+  btnH:'כפתור המדפסת (ניסיוני)', btnNote:'אם המדפסת מודיעה לטלפון כשלוחצים על הכפתור, אפשר ללמד את הכלי להדפיס שוב בלחיצה קצרה. מומלץ להגדיר קודם באפליקציה הרשמית של Niimbot שלחיצה קצרה "לא מזינה נייר", כדי שלא תצא מדבקה נוספת.',
+  btnLearn:'למד את כפתור המדפסת', btnPress:'לחץ עכשיו לחיצה קצרה אחת על כפתור ההפעלה של המדפסת…', btnLearned:'הכפתור נלמד. לחיצה קצרה תדפיס שוב.', btnNone:'המדפסת לא שלחה שום אות כשלחצת. כנראה שהדגם הזה לא מדווח על לחיצות. אפשר במקום זה להגדיר באפליקציה הרשמית של Niimbot שלחיצה קצרה תדפיס "היסטוריה" או "שעה נוכחית", וההגדרה נשמרת במדפסת עצמה.',
+  btnEnable:'הדפס שוב כשלוחצים על כפתור המדפסת', btnStatusOn:'כפתור המדפסת מחובר להדפסה חוזרת.', btnStatusOff:'הכפתור עוד לא נלמד.', needConnectFirst:'קודם צריך להתחבר למדפסת.', tapToPrint:'לחץ כדי להדפיס', autoConnected:'התחברתי אוטומטית ל-{d}',
   install:'התקן', quickH:'גישה מהירה (מסך הבית)', qaRunning:'הכלי פתוח עכשיו כאפליקציה מותקנת.',
   qaCan:'אפשר להתקין את הכלי כאפליקציה. הוא יופיע במסך הבית או בתפריט התחל, וייפתח בחלון משלו גם בלי אינטרנט.',
   qaHttps:'כדי להוסיף למסך הבית: בתפריט של Chrome (⋮) בחר "הוספה למסך הבית" או "התקנת אפליקציה".',
@@ -1124,6 +1148,12 @@ en: {
   looksH:'Appearance', themeAuto:'System', themeLight:'Light', themeDark:'Dark', accentLbl:'Accent color',
   lc:{white:'White',pink:'Pink',blue:'Blue',yellow:'Yellow',green:'Green',orange:'Orange',purple:'Purple',transparent:'Transparent'},
   ac:{yellow:'Yellow',green:'Green',pink:'Pink',blue:'Blue',orange:'Orange',purple:'Purple'},
+  reprintTitle:'Reprint the last label', reprintH:'Reprint', reprintExact:'Reprint exactly', reprintLive:'Reprint with current time',
+  reprintTopLive:'The reprint button at the top updates date and time', reprintShortcutNote:'In the installed app: long-press the home-screen icon for "Reprint" and "Time now".',
+  lastJob:'Last printed at {t}: {d}', lastJobNone:'Nothing printed yet. Without a previous label, "current time" prints today\'s date and time.', reprinted:'Reprinted',
+  btnH:'Printer button (experimental)', btnNote:'If the printer tells the phone when its button is pressed, you can teach this tool to reprint on a short press. First set the short press to "Don\'t feed paper" in the official NIIMBOT app so no extra label comes out.',
+  btnLearn:'Learn the printer button', btnPress:'Now press the printer power button once, briefly…', btnLearned:'Button learned. A short press will reprint.', btnNone:'The printer sent nothing when you pressed. This model probably does not report presses. Instead, set the short press to "Print history" or "Print current time" in the official NIIMBOT app; that setting is stored in the printer itself.',
+  btnEnable:'Reprint when the printer button is pressed', btnStatusOn:'The printer button is linked to reprint.', btnStatusOff:'The button has not been learned yet.', needConnectFirst:'Connect to the printer first.', tapToPrint:'Tap to print', autoConnected:'Connected automatically to {d}',
   install:'Install', quickH:'Quick access (home screen)', qaRunning:'Running as an installed app.',
   qaCan:'You can install this tool as an app. It appears on the home screen or Start menu and opens in its own window, even offline.',
   qaHttps:'To add it to the home screen: open the Chrome menu (⋮) and choose "Add to Home screen" or "Install app".',
@@ -1181,7 +1211,7 @@ const UI_ICONS = {
   rsqr:'M9 5h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z', circle:'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   aL:'M4 4v16 M8 8h10v3H8z M8 13h6v3H8z', aHC:'M12 4v16 M7 8h10v3H7z M9 13h6v3H9z', aR:'M20 4v16 M6 8h10v3H6z M10 13h6v3h-6z',
   aT:'M4 4h16 M8 8v10h3V8z M13 8v6h3V8z', aVC:'M4 12h16 M8 7v10h3V7z M13 9v6h3V9z', aB:'M4 20h16 M8 6v10h3V6z M13 10v6h3v-6z',
-  bt:'M7 7l10 10-5 4V3l5 4L7 17', chevD:'M6 9l6 6 6-6', ruler:'M3 8h18v8H3z M7 8v3 M11 8v4 M15 8v3 M19 8v4', install:'M12 3v12 M7 10l5 5 5-5 M5 21h14',
+  bt:'M7 7l10 10-5 4V3l5 4L7 17', repeat:'M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3', clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2', chevD:'M6 9l6 6 6-6', ruler:'M3 8h18v8H3z M7 8v3 M11 8v4 M15 8v3 M19 8v4', install:'M12 3v12 M7 10l5 5 5-5 M5 21h14',
   target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v4 M12 18v4 M2 12h4 M18 12h4',
   arrL:'M19 12H5 M11 6l-6 6 6 6', arrR:'M5 12h14 M13 6l6 6-6 6', arrU:'M12 19V5 M6 11l6-6 6 6', arrD:'M12 5v14 M6 13l6 6 6-6', save:'M5 4h11l3 3v13H5z M8 4v5h7V4 M8 14h8v6H8z', x:'M6 6l12 12 M18 6L6 18'
 };
@@ -1279,8 +1309,8 @@ const state = {
   elements: [], selectedId: null, assets: {},
   vars: { dateFmt: 'DD/MM/YYYY', timeFmt: 'HH:mm', nStart: 1, nStep: 1, nPad: 0, nCount: 10 },
   data: { headers: [], rows: [], name: '' },
-  print: { copies: 1, density: 2, labelType: 1, threshold: 140, offY: 0, offX: 0, mirror: false, invertAll: false },
-  printer: { model: 'auto', task: 'auto', showAll: false }
+  print: { copies: 1, density: 2, labelType: 1, threshold: 140, offY: 0, offX: 0, mirror: false, invertAll: false, reprintLive: true },
+  printer: { model: 'auto', task: 'auto', showAll: false, btnCmd: null, btnEnabled: false }
 };
 const view = { zoom: 10, auto: true, mono: false, guides: null, batch: 0, ox: 0, oy: 0, tab: 'el' };
 const $ = (id) => document.getElementById(id);
@@ -1764,8 +1794,12 @@ class NiimbotPrinter {
     const opts = showAll ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
       : { filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'D11' }, { namePrefix: 'D101' }], optionalServices: [SERVICE_UUID] };
     const dev = await navigator.bluetooth.requestDevice(opts);
-    this.device = dev; dev.addEventListener('gattserverdisconnected', () => this._disconnected());
-    const server = await dev.gatt.connect();
+    await this.connectDevice(dev);
+  }
+  async connectDevice(dev) {
+    this.device = dev;
+    if (!dev._d11listener) { dev.addEventListener('gattserverdisconnected', () => this._disconnected()); dev._d11listener = true; }
+    const server = await Promise.race([dev.gatt.connect(), sleep(8000).then(() => { throw new Error('timeout'); })]);
     let ch = null;
     try {
       const svc = await server.getPrimaryService(SERVICE_UUID);
@@ -1784,6 +1818,7 @@ class NiimbotPrinter {
     if (m && m.cmd === 0x48 && m.data.length >= 2) this.info.modelId = (m.data[0] << 8) | m.data[1];
     this.info.profile = MODEL_IDS[this.info.modelId] || null;
     logLine('i', `model id: ${this.info.modelId ?? '?'} → ${this.info.profile ?? 'unknown (using D11)'}; connect result: ${this.info.connectResult ?? '?'}`);
+    try { localStorage.setItem('d11studio.lastDevice', dev.id || ''); } catch {}
     this._startHeartbeat(); this.onstate();
   }
   async disconnect() { this._stopHeartbeat(); try { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); } catch {} this._disconnected(); }
@@ -1793,7 +1828,7 @@ class NiimbotPrinter {
     for (const w of this.waiters) { clearTimeout(w.timer); w.reject(new Error(t('errDisconnected'))); }
     this.waiters = []; logLine('i', 'disconnected'); this.onstate();
   }
-  _startHeartbeat() { this._stopHeartbeat(); this.hb = setInterval(() => { if (!this.connected || this.printing || this.waiters.length) return; this.request(0xdc, [1], [0xdd, 0xde, 0xdf, 0xd9], 1500, true).catch(() => {}); }, 3000); }
+  _startHeartbeat() { this._stopHeartbeat(); this.hb = setInterval(() => { if (!this.connected || this.printing || this.hbPaused || this.waiters.length) return; this.request(0xdc, [1], [0xdd, 0xde, 0xdf, 0xd9], 1500, true).catch(() => {}); }, 3000); }
   _stopHeartbeat() { if (this.hb) clearInterval(this.hb); this.hb = null; }
   write(bytes, quiet) {
     if (!quiet) logLine('>', Array.from(bytes, hex).join(' '));
@@ -1830,8 +1865,9 @@ class NiimbotPrinter {
     if (idx < 0 && (pkt.cmd === 0x00 || pkt.cmd === 0xdb) && this.waiters.length) idx = 0;
     const quiet = idx >= 0 && this.waiters[idx].quiet;
     if (!quiet) logLine('<', `[${hex(pkt.cmd)}] ` + Array.from(pkt.data, hex).join(' ') + (pkt.csOk ? '' : ' (bad checksum)'));
+    const unsolicited = idx < 0;
     if (idx >= 0) { const w = this.waiters.splice(idx, 1)[0]; clearTimeout(w.timer); w.resolve(pkt); }
-    for (const l of this.listeners) { try { l(pkt); } catch {} }
+    for (const l of this.listeners) { try { l(pkt, unsolicited); } catch {} }
   }
   async print(enc, o, progress) {
     const errFrom = (p) => { const c = p.data[0] ?? 0; const e = new Error(t('errPrinter', { c, m: c === 1 ? t('pe1') : c === 2 ? t('pe2') : c === 3 ? t('pe3') : '' })); e.printer = true; return e; };
@@ -2670,7 +2706,7 @@ function applyI18n() {
   $('btnLang').innerHTML = `<span class="lbl">${t('langBtn')}</span><span class="short">${lang === 'he' ? 'EN' : 'עב'}</span>`; document.title = t('appName');
   $('btnBatchPrev').innerHTML = svgIcon(lang === 'he' ? 'chevR' : 'chevL'); $('btnBatchNext').innerHTML = svgIcon(lang === 'he' ? 'chevL' : 'chevR');
   if (!navigator.bluetooth) { $('btWarn').hidden = false; $('btWarn').textContent = t('errNoBt'); }
-  buildSelects(); syncAll(); syncDataUI(); updateStatus(); updateQuickAccess(); syncCalib();
+  buildSelects(); syncAll(); syncDataUI(); updateStatus(); updateQuickAccess(); syncCalib(); syncLastJob(); syncButtonUI();
 }
 
 /* ------------------------------ colors: roll, theme, accent ------------------------------ */
@@ -2742,19 +2778,22 @@ async function doPrint() {
   printingJob = true; stopReq = false; updateStatus();
   try {
     const prof = activeProfile(), task = activeTask(), [mn, mx] = prof.dens;
+    const done = [];
     for (let i = 0; i < n; i++) {
       if (stopReq) break;
       view.batch = i; syncBatch(); scheduleRender();
       const rc = { print: true, dp: prof.dpmm, vars: varsFor(i) };
-      const enc = encodeImage(buildPrintCanvas(prof, rc), prof.head), copies = rowCopies(i);
+      const pc = buildPrintCanvas(prof, rc), enc = encodeImage(pc, prof.head), copies = rowCopies(i);
       const head = n > 1 ? t('labelOf', { i: i + 1, n }) + ' – ' : '';
       logLine('i', `print ${i + 1}/${n}: ${prof.key}, ${task}, ${enc.rows}×${enc.cols}, copies ${copies}`);
       await printer.print(enc, { task, copies, density: clamp(+state.print.density, mn, mx), labelType: +state.print.labelType || 1 }, (ph, a, b) => {
         const frac = ph === 'send' ? a * 0.7 : 0.7 + 0.3 * a / b;
         toast(head + (ph === 'send' ? t('sending', { p: Math.round(a * 100) }) : t('printingPg', { a, b })), '', { sticky: true, progress: Math.round(((i + frac) / n) * 100), button: t('stop'), onButton: () => { stopReq = true; toast(t('stopping'), '', { sticky: true }); } });
       });
+      if (done.length < 40) done.push({ img: pc.toDataURL('image/png'), copies });
       if (i < n - 1) await sleep(400);
     }
+    saveLastJob(prof, done);
     toast(stopReq ? t('stopped') : t('done'));
   } catch (e) { toast(e.message || String(e), 'err'); logLine('!', 'print: ' + (e.message || e)); }
   finally { printingJob = false; stopReq = false; updateStatus(); }
@@ -2861,6 +2900,107 @@ function updateQuickAccess() {
   }
   if (isHosted) return p(t('qaHttps'));
   p(t('qaFile')); p(t('qaPc'));
+}
+
+/* ------------------------------ reprint, auto-connect, printer button ------------------------------ */
+const LS_LAST = 'd11studio.lastJob';
+function saveLastJob(prof, done) {
+  if (!done.length) return;
+  const job = { time: Date.now(), head: prof.head, dpmm: prof.dpmm, labels: done,
+    design: { label: deepCopy(state.label), elements: deepCopy(state.elements), vars: deepCopy(state.vars), data: usesData() ? deepCopy(state.data) : null },
+    assets: usedAssets(), n: batchCount(), copies: done.map(d => d.copies),
+    desc: resolveVars(((state.elements.find(e => e.type === 'text') || {}).text || '').split('\n')[0], varsFor(0)).slice(0, 30) };
+  try { localStorage.setItem(LS_LAST, JSON.stringify(job)); }
+  catch { try { job.assets = {}; job.design.data = null; localStorage.setItem(LS_LAST, JSON.stringify(job)); } catch {} }
+  syncLastJob();
+}
+function loadLastJob() { try { return JSON.parse(localStorage.getItem(LS_LAST) || 'null'); } catch { return null; } }
+function syncLastJob() {
+  const job = loadLastJob(), info = $('lastJobInfo'), cv = $('lastJobImg'); if (!info) return;
+  if (!job) { info.textContent = t('lastJobNone'); cv.hidden = true; return; }
+  const first = job.desc ?? ((job.design.elements.find(e => e.type === 'text') || {}).text || '').split('\n')[0];
+  info.textContent = t('lastJob', { t: new Date(job.time).toLocaleString(lang === 'he' ? 'he-IL' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }), d: (first || '…').slice(0, 30) + (job.n > 1 ? ` (×${job.n})` : '') });
+  const img = new Image(); img.onload = () => { cv.hidden = false; const k = Math.min(1, 150 / img.width); cv.width = img.width; cv.height = img.height; cv.style.width = Math.round(img.width * k) + 'px'; tintOnPaper(cv.getContext('2d'), img, 0, 0, img.width, img.height); };
+  img.src = job.labels[0].img;
+}
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function renderJobLive(job, prof) {
+  const save = { label: state.label, elements: state.elements, vars: state.vars, data: state.data };
+  if (job) {
+    Object.assign(state.assets, job.assets || {});
+    for (const k of Object.keys(job.assets || {})) { loadAsset(k); const im = IMGS.get(k); if (im && !im.complete) await new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }); }
+    state.label = job.design.label; state.elements = job.design.elements.map(normalizeEl); state.vars = Object.assign({}, state.vars, job.design.vars);
+    state.data = job.design.data || { headers: [], rows: [], name: '' };
+  } else {   // nothing printed yet: date + time label on the current label size
+    state.elements = [normalizeEl({ type: 'text', text: '{date}\n{time}', autoFit: true, x: dims().dw / 2, y: dims().dh / 2 })];
+    fitSelected(state.elements[0], true);
+  }
+  const out = [];
+  try { const n = job ? Math.min(batchCount(), 200) : 1; for (let i = 0; i < n; i++) out.push({ canvas: buildPrintCanvas(prof, { print: true, dp: prof.dpmm, vars: varsFor(i) }), copies: job ? (job.copies[i] || rowCopies(i)) : clamp(state.print.copies, 1, 99) }); }
+  finally { Object.assign(state, save); }
+  return out;
+}
+async function reprint(mode) {
+  mode = mode || (state.print.reprintLive ? 'live' : 'exact');
+  if (printingJob) return;
+  if (!printer.connected) { await autoConnect(); if (!printer.connected) await connectPrinter(); if (!printer.connected) return; }
+  const job = loadLastJob(), prof = activeProfile();
+  printingJob = true; updateStatus();
+  try {
+    let items;
+    if (mode === 'exact' && job && job.head === prof.head) {
+      items = [];
+      for (const l of job.labels) { const im = await loadImg(l.img), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0); items.push({ canvas: c, copies: l.copies || 1 }); }
+    } else items = await renderJobLive(job, prof);
+    const [mn, mx] = prof.dens;
+    for (let i = 0; i < items.length; i++) {
+      const enc = encodeImage(items[i].canvas, prof.head);
+      await printer.print(enc, { task: activeTask(), copies: clamp(items[i].copies, 1, 99), density: clamp(+state.print.density, mn, mx), labelType: +state.print.labelType || 1 },
+        (ph, a, b) => toast((items.length > 1 ? t('labelOf', { i: i + 1, n: items.length }) + ' – ' : '') + (ph === 'send' ? t('sending', { p: Math.round(a * 100) }) : t('printingPg', { a, b })), '', { sticky: true, progress: Math.round(((i + (ph === 'send' ? a * 0.7 : 0.7 + 0.3 * a / b)) / items.length) * 100) }));
+      if (i < items.length - 1) await sleep(400);
+    }
+    toast(t('reprinted'));
+  } catch (e) { toast(e.message || String(e), 'err'); logLine('!', 'reprint: ' + (e.message || e)); }
+  finally { printingJob = false; updateStatus(); }
+}
+/* Reconnect to a printer this browser already allowed, without the device picker (Chrome getDevices). */
+async function autoConnect(quiet = true) {
+  if (printer.connected || connecting || !navigator.bluetooth || !navigator.bluetooth.getDevices) return false;
+  try {
+    const devs = await navigator.bluetooth.getDevices(); if (!devs.length) return false;
+    let last = ''; try { last = localStorage.getItem('d11studio.lastDevice') || ''; } catch {}
+    const dev = devs.find(d => d.id === last) || devs.find(d => /^D1/i.test(d.name || '')) || devs[0];
+    connecting = true; updateStatus();
+    await printer.connectDevice(dev);
+    if (!quiet || printer.connected) toast(t('autoConnected', { d: dev.name || '?' }));
+    return printer.connected;
+  } catch (e) { logLine('i', 'auto-connect: ' + (e.message || e)); return false; }
+  finally { connecting = false; updateStatus(); syncAll(); }
+}
+/* Experimental: learn which unsolicited packet (if any) the printer sends on a button press. */
+const KNOWN_REPLIES = new Set([0x00, 0x02, 0x04, 0x06, 0x14, 0x16, 0x1b, 0x30, 0x31, 0x33, 0x37, 0x48, 0x4a, 0x68, 0x6a, 0xb3, 0xb5, 0xbf, 0xc2, 0xd0, 0xd9, 0xdb, 0xdd, 0xde, 0xdf, 0xe0, 0xe4, 0xf4]);
+let learning = null, lastButtonAt = 0;
+printer.listeners.add((p, unsolicited) => {
+  if (!unsolicited || KNOWN_REPLIES.has(p.cmd)) return;
+  logLine('i', `unsolicited packet 0x${hex(p.cmd)}`);
+  if (learning) { learning(p); return; }
+  if (state.printer.btnEnabled && state.printer.btnCmd === p.cmd && !printingJob && Date.now() - lastButtonAt > 3000) { lastButtonAt = Date.now(); reprint(); }
+});
+async function learnButton() {
+  if (!printer.connected) { toast(t('needConnectFirst'), 'err'); return; }
+  printer.hbPaused = true;
+  toast(t('btnPress'), '', { sticky: true, button: t('close'), onButton: () => learning && learning(null) });
+  const pkt = await new Promise(res => { learning = res; setTimeout(() => res(null), 12000); });
+  learning = null; printer.hbPaused = false;
+  if (pkt) { state.printer.btnCmd = pkt.cmd; state.printer.btnEnabled = true; toast(t('btnLearned')); }
+  else toast(t('btnNone'), 'err', { sticky: true, button: t('close'), onButton: () => { $('toast').hidden = true; } });
+  syncButtonUI(); saveLocal();
+}
+function syncButtonUI() {
+  const has = state.printer.btnCmd != null;
+  $('btnEnableRow').hidden = !has; $('chkBtnEnable').checked = !!state.printer.btnEnabled;
+  $('btnStatus').textContent = has && state.printer.btnEnabled ? t('btnStatusOn') : t('btnStatusOff');
+  $('chkReprintLive').checked = !!state.print.reprintLive;
 }
 
 /* ------------------------------ files ------------------------------ */
@@ -2986,6 +3126,12 @@ document.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click',
 }));
 $('btnCalReset').addEventListener('click', () => { state.print.offX = 0; state.print.offY = 0; syncCalib(); scheduleRender(); saveLocal(); });
 $('btnTestPrint').addEventListener('click', doTestPrint);
+$('btnReprint').addEventListener('click', () => reprint());
+$('btnReprintExact').addEventListener('click', () => reprint('exact'));
+$('btnReprintLive').addEventListener('click', () => reprint('live'));
+$('chkReprintLive').addEventListener('change', e => { state.print.reprintLive = e.target.checked; saveLocal(); });
+$('btnLearn').addEventListener('click', learnButton);
+$('chkBtnEnable').addEventListener('change', e => { state.printer.btnEnabled = e.target.checked; syncButtonUI(); saveLocal(); });
 $('btnSize').addEventListener('click', () => setTab('label'));
 $('btnExport').addEventListener('click', exportDesign); $('btnImport').addEventListener('click', () => $('fileDesign').click()); $('btnPng').addEventListener('click', exportPng);
 $('btnClearLocal').addEventListener('click', () => { try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_TPL); localStorage.removeItem(LS_SIZES); } catch {} toast(t('cleared')); });
@@ -3001,6 +3147,16 @@ new ResizeObserver(() => { if (view.auto) scheduleRender(); }).observe($('stageW
   }
   setupPWA(); applyTheme(); applyI18n(); setTab('el');
   registerEmbeddedFonts(); loadSavedFonts();
+  const action = new URLSearchParams(location.search).get('do');
+  setTimeout(async () => {
+    await autoConnect();
+    if (action === 'reprint' || action === 'reprint-live') {
+      const mode = action === 'reprint-live' ? 'live' : 'exact';
+      if (printer.connected) reprint(mode);
+      else toast(t('reprintTitle'), '', { sticky: true, button: t('tapToPrint'), onButton: () => { $('toast').hidden = true; reprint(mode); } });
+      try { history.replaceState(null, '', location.pathname); } catch {}
+    }
+  }, 600);
   lastSnap = snap(); updateTopButtons();
   if (document.fonts) document.fonts.ready.then(() => scheduleRender());
 })();
