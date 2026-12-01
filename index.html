@@ -1,0 +1,2685 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Privacy: blocks ALL network access (no fetch/XHR/WebSocket/external scripts/fonts/images).
+     The page talks only to the printer over Web Bluetooth, which is not a network request. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1B2127">
+<link rel="icon" href="data:,">
+<meta name="mobile-web-app-capable" content="yes">
+<title>מדבקות D11</title>
+<style>
+:root{
+  --desk:#E9ECEE; --paper:#FFFFFF; --ink:#1B2127; --muted:#66717C; --line:#D6DBE0; --soft:#F2F4F6;
+  --marker:#FFD23F; --select:#2F6FED; --liner:#D3E2E8; --danger:#C4342D; --ok:#1E8E4E;
+  --r:8px;
+  font-family: system-ui,"Segoe UI",Arial,"Noto Sans Hebrew","DejaVu Sans",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--desk);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--marker);outline-offset:1px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+
+/* ---------- app frame ---------- */
+.app{display:grid;grid-template-columns:76px minmax(0,1fr) 360px;grid-template-rows:56px minmax(0,1fr);grid-template-areas:"top top top" "rail stage insp";height:100vh}
+.topbar{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:10px}
+.brand-mark{width:34px;height:24px;border-radius:5px;background:var(--ink);position:relative;flex:none}
+.brand-mark::before{content:"";position:absolute;inset:5px 7px;border-radius:3px;background:var(--paper)}
+.brand-mark::after{content:"";position:absolute;top:10px;bottom:10px;inset-inline:11px;background:var(--ink);border-radius:1px}
+.brand b{font-size:15px;font-weight:750;letter-spacing:-.1px;display:block;line-height:1.1}
+.brand small{color:var(--muted);font-size:12px}
+.tb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:var(--r);background:transparent;cursor:pointer;white-space:nowrap}
+.tb:hover:not(:disabled){background:var(--soft)}
+.tb:disabled{opacity:.35;cursor:default}
+.tb.icon{width:36px;padding:0;justify-content:center}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px;flex:none}
+.grow{flex:1}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper);cursor:pointer;white-space:nowrap;max-width:280px}
+.chip:hover{border-color:#b9c1c9}
+.chip span.txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb .short{display:none}
+.dot{width:9px;height:9px;border-radius:50%;background:#B7BEC6;flex:none}
+.dot.on{background:var(--ok)} .dot.busy{background:#E0A100}
+.btn-print{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border:0;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:650;cursor:pointer}
+.btn-print:hover{background:#2c353e}
+.btn-print svg.i{stroke:var(--marker)}
+.btn-print.stop{background:var(--danger)}
+
+/* ---------- tool rail ---------- */
+.rail{grid-area:rail;background:var(--paper);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow-y:auto}
+.tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border:0;border-radius:10px;background:transparent;cursor:pointer;font-size:11.5px;color:var(--ink)}
+.tool svg.i{width:22px;height:22px}
+.tool:hover{background:var(--marker)}
+.rail .sep{width:auto;height:1px;margin:6px 8px}
+
+/* ---------- stage ---------- */
+.stage{grid-area:stage;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
+.stagebar{display:flex;align-items:center;gap:4px;padding:8px 14px;flex-wrap:wrap}
+.stagebar .zoomval{min-width:48px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.tb.toggle[aria-pressed=true],.tb.toggle[aria-pressed=true]:hover{background:var(--ink);color:#fff}
+.batchnav{display:inline-flex;align-items:center;gap:2px;margin-inline-start:auto;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:0 4px}
+.batchnav b{direction:ltr;unicode-bidi:isolate;min-width:64px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.stagewrap{position:relative;flex:none;min-height:220px;display:flex;align-items:center;justify-content:center;overflow:auto;padding:4px 0}
+#stage{display:block;touch-action:none;outline:none}
+.dropzone{position:absolute;inset:8px;border:2px dashed var(--select);border-radius:12px;background:rgba(47,111,237,.06);display:grid;place-items:center;font-weight:600;color:var(--select);pointer-events:none}
+.sizechip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--paper);cursor:pointer;font-weight:650;font-variant-numeric:tabular-nums}
+.sizechip:hover{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--marker)}
+.sizechip svg.i{width:18px;height:18px}
+.calib{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin:12px 0 10px}
+.calname{font-size:12.5px;color:var(--muted)}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper b{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.stepper .btn{flex:1;padding:0 8px;font-size:13px}
+.sizeask{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:22px 22px 18px}
+.sizeask .big{font-size:28px;font-weight:750;font-variant-numeric:tabular-nums;direction:ltr}
+.sizeask canvas{max-width:100%}
+.sizeask .row{justify-content:center}
+.outstrip{margin:6px 14px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.outstrip .lbl{color:var(--muted);font-size:12.5px}
+#outPreview{image-rendering:pixelated;background:#fff;border-radius:3px;box-shadow:0 0 0 1px var(--line);max-width:100%}
+.layers{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 18px}
+.layer{display:inline-flex;align-items:center;gap:6px;max-width:200px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--paper);cursor:pointer;font-size:13px}
+.layer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.layer svg.i{width:16px;height:16px;color:var(--muted)}
+.layer.sel{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--marker)}
+.hint{color:var(--muted);font-size:12.5px;padding:0 14px 14px}
+
+/* ---------- inspector ---------- */
+.insp{grid-area:insp;background:var(--paper);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px;flex:none}
+.tab{flex:1;height:46px;border:0;background:transparent;cursor:pointer;font-weight:600;color:var(--muted);position:relative}
+.tab[aria-selected=true]{color:var(--ink)}
+.tab[aria-selected=true]::after{content:"";position:absolute;inset-inline:10px;bottom:-1px;height:4px;border-radius:2px 2px 0 0;background:var(--marker)}
+.panel{overflow-y:auto;padding:4px 16px 24px;flex:1}
+.sec{padding:14px 0;border-bottom:1px solid var(--soft)}
+.sec:last-child{border-bottom:0}
+.sec > h3{font-size:13px;font-weight:700;margin:0 0 10px;color:var(--ink)}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.row + .row{margin-top:10px}
+.f{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.f > span{font-size:12.5px;color:var(--muted)}
+.f.w2{flex:2}
+input[type=number],input[type=text],select,textarea{width:100%;min-width:0;height:34px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper)}
+textarea{height:auto;min-height:62px;padding:8px 9px;resize:vertical;font-size:16px;line-height:1.35}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(255,210,63,.55)}
+input[type=range]{width:100%;accent-color:var(--ink);height:24px}
+input[type=checkbox]{accent-color:var(--ink);width:16px;height:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--soft)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.sq{width:34px;padding:0}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.dark:hover{background:#2c353e}
+.btn.wide{width:100%}
+.btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;flex:none}
+.seg button{height:32px;min-width:34px;padding:0 9px;border:0;border-inline-start:1px solid var(--line);background:var(--paper);cursor:pointer}
+.seg button:first-child{border-inline-start:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.vchip{height:26px;padding:0 9px;border:1px dashed #9aa5af;border-radius:999px;background:var(--paper);cursor:pointer;font-size:12.5px;direction:ltr}
+.vchip:hover{background:var(--marker);border-style:solid;border-color:var(--ink)}
+.ehead{display:flex;align-items:center;gap:6px;padding:14px 0 6px}
+.ehead b{font-size:15px;margin-inline-end:auto;display:flex;align-items:center;gap:8px}
+.empty{color:var(--muted);padding:28px 4px;text-align:center}
+.empty svg.i{width:34px;height:34px;display:block;margin:0 auto 10px;color:#aab3bb}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.err{color:var(--danger);font-size:13px;margin-top:6px}
+.icongrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
+.icongrid button{height:38px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;display:grid;place-items:center}
+.icongrid button[aria-pressed=true]{border-color:var(--ink);background:var(--marker)}
+.icongrid canvas{width:24px;height:24px}
+.datatable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.datatable th,.datatable td{border:1px solid var(--line);padding:3px 6px;text-align:start;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.datatable th{background:var(--soft);cursor:pointer}
+.datatable th:hover{background:var(--marker)}
+.bigprint{height:48px;font-size:16px;width:100%;justify-content:center}
+progress{width:100%;height:8px;accent-color:var(--ink)}
+pre.log{max-height:200px;overflow:auto;background:var(--ink);color:#d7dde3;font:12px/1.45 ui-monospace,Consolas,monospace;padding:8px;border-radius:var(--r);direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all}
+details > summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}
+.warn{background:#FFF6D6;border:1px solid #F0D58A;border-radius:var(--r);padding:9px 11px;font-size:13px;margin-top:12px}
+
+/* ---------- dialog ---------- */
+dialog{border:0;border-radius:14px;padding:0;width:min(920px,94vw);max-height:88vh;box-shadow:0 20px 60px rgba(27,33,39,.35)}
+dialog::backdrop{background:rgba(27,33,39,.45)}
+.dlg-head{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
+.dlg-head b{font-size:16px;margin-inline-end:auto}
+.dlg-body{padding:16px 18px 22px;overflow:auto;max-height:calc(88vh - 60px)}
+.dlg-body h4{margin:18px 0 10px;font-size:13.5px}
+.dlg-body h4:first-child{margin-top:0}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.tcard{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--paper);cursor:pointer;text-align:start;display:flex;flex-direction:column;gap:8px;position:relative}
+.tcard:hover{border-color:var(--ink);box-shadow:inset 0 -4px 0 var(--marker)}
+.tcard .thumb{background:var(--liner);border-radius:8px;display:grid;place-items:center;height:92px}
+.tcard canvas{max-width:92%;max-height:80px;border-radius:4px;background:#fff}
+.tcard span{font-weight:600;font-size:13.5px}
+.tcard .del{position:absolute;top:6px;inset-inline-end:6px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(255,255,255,.9);cursor:pointer}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;min-width:260px;max-width:92vw;box-shadow:0 10px 30px rgba(27,33,39,.3);z-index:20}
+.toast.err{background:var(--danger)}
+.toast progress{width:120px;accent-color:var(--marker)}
+.toast button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;height:28px;padding:0 10px;cursor:pointer}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
+  .topbar{position:sticky;top:0;z-index:5;height:56px;flex:none}
+  .brand small,.tb .lbl{display:none}
+  .brand b{font-size:14px}
+  .topbar{gap:2px;padding:0 6px}
+  .btn-print{padding:0 12px}
+  .chip{max-width:150px}
+  .rail{order:3;flex-direction:row;overflow-x:auto;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;position:sticky;top:56px;z-index:4}
+  .rail .sep{display:none}
+  .tool{min-width:64px}
+  .stage{order:2;overflow:visible}
+  .insp{order:4;border:0}
+  .panel{overflow:visible}
+}
+@media (max-width:900px){.tb .short{display:inline}}
+@media (max-width:480px){.brand{display:none}.chip{max-width:112px;padding:0 9px;min-width:0}.topbar .sep{display:none}.btn-print{padding:0 10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><b data-i18n="appName"></b><small data-i18n="appSub"></small></div></div>
+    <button class="tb" id="btnTemplates"><span data-icon="layout"></span><span class="lbl" data-i18n="templates"></span></button>
+    <span class="sep"></span>
+    <button class="tb icon" id="btnUndo" data-i18n-title="undo"><span data-icon="undo"></span></button>
+    <button class="tb icon" id="btnRedo" data-i18n-title="redo"><span data-icon="redo"></span></button>
+    <span class="grow"></span>
+    <button class="tb" id="btnInstall" hidden><span data-icon="install"></span><span class="lbl" data-i18n="install"></span></button>
+    <button class="tb" id="btnLang"></button>
+    <button class="chip" id="btnConnect"><span class="dot" id="stDot"></span><span class="txt" id="stText"></span></button>
+    <button class="btn-print" id="btnPrint"><span data-icon="print"></span><span id="printLbl" data-i18n="print"></span></button>
+  </header>
+
+  <nav class="rail" aria-label="tools">
+    <button class="tool" data-add="text"><span data-icon="text"></span><span data-i18n="tText"></span></button>
+    <button class="tool" data-add="qr"><span data-icon="qr"></span><span data-i18n="tQr"></span></button>
+    <button class="tool" data-add="barcode"><span data-icon="barcode"></span><span data-i18n="tBarcode"></span></button>
+    <button class="tool" data-add="image"><span data-icon="image"></span><span data-i18n="tImage"></span></button>
+    <button class="tool" data-add="icon"><span data-icon="star"></span><span data-i18n="tIcon"></span></button>
+    <button class="tool" data-add="shape"><span data-icon="shape"></span><span data-i18n="tShape"></span></button>
+    <button class="tool" data-add="line"><span data-icon="line"></span><span data-i18n="tLine"></span></button>
+    <button class="tool" data-add="table"><span data-icon="table"></span><span data-i18n="tTable"></span></button>
+    <span class="sep"></span>
+    <button class="tool" data-add="date"><span data-icon="calendar"></span><span data-i18n="tDate"></span></button>
+    <button class="tool" data-add="counter"><span data-icon="hash"></span><span data-i18n="tCounter"></span></button>
+  </nav>
+
+  <main class="stage">
+    <div class="stagebar">
+      <button class="sizechip" id="btnSize" data-i18n-title="sizeTitle"><span data-icon="ruler"></span><span id="sizeLbl"></span></button>
+      <span class="sep"></span>
+      <button class="tb icon" id="btnZoomOut" data-i18n-title="zoomOut"><span data-icon="minus"></span></button>
+      <span class="zoomval" id="zoomVal"></span>
+      <button class="tb icon" id="btnZoomIn" data-i18n-title="zoomIn"><span data-icon="plus"></span></button>
+      <button class="tb" id="btnZoomFit" data-i18n="fit"></button>
+      <span class="sep"></span>
+      <button class="tb toggle" id="btnPreview" aria-pressed="false"><span data-icon="eye"></span><span class="lbl" data-i18n="monoView"></span></button>
+      <div class="batchnav" id="batchNav" hidden>
+        <button class="tb icon" id="btnBatchPrev"><span data-icon="chevR"></span></button>
+        <b id="batchVal"></b>
+        <button class="tb icon" id="btnBatchNext"><span data-icon="chevL"></span></button>
+      </div>
+    </div>
+    <div class="stagewrap" id="stageWrap">
+      <canvas id="stage" tabindex="0" aria-label="label canvas"></canvas>
+      <div class="dropzone" id="dropzone" hidden data-i18n="dropHere"></div>
+    </div>
+    <div class="outstrip"><span class="lbl" data-i18n="asPrinted"></span><canvas id="outPreview"></canvas><span class="lbl" id="outInfo"></span></div>
+    <div class="layers" id="layers"></div>
+    <div class="hint" data-i18n="hint"></div>
+  </main>
+
+  <aside class="insp">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="el" data-i18n="tabEl"></button>
+      <button class="tab" role="tab" data-tab="label" data-i18n="tabLabel"></button>
+      <button class="tab" role="tab" data-tab="data" data-i18n="tabData"></button>
+      <button class="tab" role="tab" data-tab="print" data-i18n="tabPrint"></button>
+    </div>
+
+    <!-- ===== element ===== -->
+    <div class="panel" data-panel="el" id="panelEl">
+      <div class="empty" id="elEmpty"><span data-icon="cursor"></span><span data-i18n="noSel"></span></div>
+      <div id="elBody">
+        <div class="ehead">
+          <b><span id="elIcon"></span><span id="elTitle"></span></b>
+          <button class="btn sq" id="btnFront" data-i18n-title="front"><span data-icon="up"></span></button>
+          <button class="btn sq" id="btnBack" data-i18n-title="back"><span data-icon="down"></span></button>
+          <button class="btn sq" data-toggle="locked" data-i18n-title="lock"><span data-icon="lock"></span></button>
+          <button class="btn sq" id="btnDup" data-i18n-title="duplicate"><span data-icon="copy"></span></button>
+          <button class="btn sq" id="btnDel" data-i18n-title="del"><span data-icon="trash"></span></button>
+        </div>
+
+        <!-- text -->
+        <div class="sec" data-for="text">
+          <label class="f"><span data-i18n="content"></span><textarea data-prop="text" id="fText" dir="auto" rows="2" spellcheck="true"></textarea></label>
+          <div class="chips" data-vars="fText"></div>
+          <div class="row">
+            <label class="f w2"><span data-i18n="font"></span><select data-prop="font" class="fontSel"></select></label>
+            <label class="f"><span data-i18n="sizePt"></span><input type="number" data-prop="size" min="3" max="300" step="0.5"></label>
+          </div>
+          <div class="row">
+            <input type="range" data-prop="size" min="4" max="72" step="0.5" style="flex:1">
+            <button class="btn" id="btnFit"><span data-icon="fit"></span><span data-i18n="fitText"></span></button>
+          </div>
+          <div class="row">
+            <div class="seg">
+              <button data-toggle="bold" data-i18n-title="bold"><b>B</b></button>
+              <button data-toggle="italic" data-i18n-title="italic"><i>I</i></button>
+              <button data-toggle="underline" data-i18n-title="underline"><u>U</u></button>
+            </div>
+            <div class="seg">
+              <button data-set="align" data-val="right" data-i18n-title="alignR"><span data-icon="alR"></span></button>
+              <button data-set="align" data-val="center" data-i18n-title="alignC"><span data-icon="alC"></span></button>
+              <button data-set="align" data-val="left" data-i18n-title="alignL"><span data-icon="alL"></span></button>
+            </div>
+            <button class="btn sq" data-toggle="invert" data-i18n-title="invert"><span data-icon="invert"></span></button>
+            <button class="btn sq" data-toggle="vertical" data-i18n-title="vText"><span data-icon="vtext"></span></button>
+          </div>
+          <div class="row">
+            <label class="f"><span data-i18n="dir"></span><select data-prop="dir"><option value="auto"></option><option value="rtl"></option><option value="ltr"></option></select></label>
+            <label class="f"><span data-i18n="lineH"></span><input type="number" data-prop="lineHeight" min="0.6" max="3" step="0.05"></label>
+            <label class="f"><span data-i18n="spacing"></span><input type="number" data-prop="spacing" min="-1" max="5" step="0.1"></label>
+          </div>
+          <label class="chk" style="margin-top:12px"><input type="checkbox" data-prop="autoFit"> <span data-i18n="autoFit"></span></label>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnFontUpload"><span data-icon="upload"></span><span data-i18n="fontUpload"></span></button>
+            <button class="btn" id="btnLocalFonts"><span data-icon="font"></span><span data-i18n="fontLocal"></span></button>
+          </div>
+        </div>
+
+        <!-- qr -->
+        <div class="sec" data-for="qr">
+          <div class="row">
+            <label class="f"><span data-i18n="qrType"></span><select id="qrType" data-prop="qrType"></select></label>
+            <label class="f" style="flex:.6"><span data-i18n="ecc"></span><select data-prop="ecc"><option value="L">L 7%</option><option value="M">M 15%</option><option value="Q">Q 25%</option><option value="H">H 30%</option></select></label>
+          </div>
+          <div data-qrtype="text"><label class="f" style="margin-top:10px"><span data-i18n="qrText"></span><textarea data-prop="data" id="fQr" dir="auto" rows="2"></textarea></label><div class="chips" data-vars="fQr"></div></div>
+          <div data-qrtype="wifi">
+            <div class="row"><label class="f"><span data-i18n="ssid"></span><input type="text" data-qf="ssid" dir="auto"></label></div>
+            <div class="row"><label class="f"><span data-i18n="password"></span><input type="text" data-qf="pass" dir="ltr"></label>
+              <label class="f" style="flex:.7"><span data-i18n="security"></span><select data-qf="sec"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass"></option></select></label></div>
+            <label class="chk" style="margin-top:10px"><input type="checkbox" data-qf="hidden"> <span data-i18n="hiddenNet"></span></label>
+          </div>
+          <div data-qrtype="phone sms"><div class="row"><label class="f"><span data-i18n="phone"></span><input type="text" data-qf="tel" dir="ltr"></label></div></div>
+          <div data-qrtype="sms"><div class="row"><label class="f"><span data-i18n="message"></span><input type="text" data-qf="msg" dir="auto"></label></div></div>
+          <div data-qrtype="email">
+            <div class="row"><label class="f"><span data-i18n="email"></span><input type="text" data-qf="to" dir="ltr"></label></div>
+            <div class="row"><label class="f"><span data-i18n="subject"></span><input type="text" data-qf="subj" dir="auto"></label></div>
+          </div>
+          <div data-qrtype="contact">
+            <div class="row"><label class="f"><span data-i18n="name"></span><input type="text" data-qf="name" dir="auto"></label></div>
+            <div class="row"><label class="f"><span data-i18n="phone"></span><input type="text" data-qf="tel" dir="ltr"></label>
+              <label class="f"><span data-i18n="email"></span><input type="text" data-qf="email" dir="ltr"></label></div>
+          </div>
+          <p class="note" id="qrInfo"></p>
+        </div>
+
+        <!-- barcode -->
+        <div class="sec" data-for="barcode">
+          <div class="row">
+            <label class="f w2"><span data-i18n="bcData"></span><input type="text" data-prop="data" id="fBc" dir="ltr"></label>
+            <label class="f"><span data-i18n="bcFormat"></span><select data-prop="format"><option value="code128">Code 128</option><option value="ean13">EAN-13</option><option value="ean8">EAN-8</option><option value="upca">UPC-A</option><option value="code39">Code 39</option></select></label>
+          </div>
+          <div class="chips" data-vars="fBc"></div>
+          <div class="row">
+            <label class="chk" style="flex:1"><input type="checkbox" data-prop="showText"> <span data-i18n="showText"></span></label>
+            <label class="f" style="flex:.6"><span data-i18n="textPt"></span><input type="number" data-prop="textSize" min="3" max="20" step="0.5"></label>
+          </div>
+          <p class="err" id="bcErr" hidden></p>
+          <p class="note" data-i18n="bcNote"></p>
+        </div>
+
+        <!-- image -->
+        <div class="sec" data-for="image">
+          <button class="btn wide" id="btnReplaceImg"><span data-icon="image"></span><span data-i18n="replaceImg"></span></button>
+          <div class="row">
+            <label class="f"><span data-i18n="dither"></span><select data-prop="dither"><option value="fs"></option><option value="atkinson"></option><option value="bayer"></option><option value="threshold"></option></select></label>
+          </div>
+          <div class="row">
+            <label class="f"><span data-i18n="brightness"></span><input type="range" data-prop="brightness" min="-100" max="100" step="1"></label>
+            <label class="f"><span data-i18n="contrast"></span><input type="range" data-prop="contrast" min="-100" max="100" step="1"></label>
+          </div>
+          <div class="row">
+            <label class="chk" style="flex:1"><input type="checkbox" data-prop="invert"> <span data-i18n="invertImg"></span></label>
+            <label class="chk" style="flex:1"><input type="checkbox" data-prop="keepAspect"> <span data-i18n="keepAspect"></span></label>
+          </div>
+        </div>
+
+        <!-- shape / line -->
+        <div class="sec" data-for="shape">
+          <div class="row" data-shape-only>
+            <div class="seg">
+              <button data-set="shape" data-val="rect" data-i18n-title="rect"><span data-icon="sqr"></span></button>
+              <button data-set="shape" data-val="round" data-i18n-title="round"><span data-icon="rsqr"></span></button>
+              <button data-set="shape" data-val="ellipse" data-i18n-title="ellipse"><span data-icon="circle"></span></button>
+            </div>
+            <label class="chk"><input type="checkbox" data-prop="fill"> <span data-i18n="filled"></span></label>
+          </div>
+          <div class="row">
+            <label class="f"><span data-i18n="strokeMm"></span><input type="number" data-prop="stroke" min="0.1" max="5" step="0.1"></label>
+            <label class="f" data-shape-only><span data-i18n="radiusMm"></span><input type="number" data-prop="radius" min="0" max="20" step="0.25"></label>
+            <label class="chk" style="padding-bottom:7px"><input type="checkbox" data-prop="dashed"> <span data-i18n="dashed"></span></label>
+          </div>
+        </div>
+
+        <!-- icon -->
+        <div class="sec" data-for="icon"><div class="icongrid" id="iconGrid"></div></div>
+
+        <!-- table -->
+        <div class="sec" data-for="table">
+          <label class="f"><span data-i18n="tableData"></span><textarea data-prop="data" id="fTable" dir="auto" rows="3"></textarea></label>
+          <div class="chips" data-vars="fTable"></div>
+          <div class="row">
+            <label class="f w2"><span data-i18n="font"></span><select data-prop="font" class="fontSel"></select></label>
+            <label class="f"><span data-i18n="sizePt"></span><input type="number" data-prop="size" min="3" max="40" step="0.5"></label>
+          </div>
+          <div class="row">
+            <label class="f"><span data-i18n="strokeMm"></span><input type="number" data-prop="stroke" min="0.1" max="3" step="0.1"></label>
+            <label class="f"><span data-i18n="dir"></span><select data-prop="dir"><option value="auto"></option><option value="rtl"></option><option value="ltr"></option></select></label>
+          </div>
+          <label class="chk" style="margin-top:10px"><input type="checkbox" data-prop="bold"> <span data-i18n="headBold"></span></label>
+        </div>
+
+        <!-- common transform -->
+        <div class="sec">
+          <h3 data-i18n="placement"></h3>
+          <div class="row">
+            <label class="f"><span>X (<span data-i18n="mm"></span>)</span><input type="number" data-prop="x" step="0.1"></label>
+            <label class="f"><span>Y (<span data-i18n="mm"></span>)</span><input type="number" data-prop="y" step="0.1"></label>
+            <label class="f" data-has="w"><span data-i18n="wMm"></span><input type="number" data-prop="w" min="1" step="0.5"></label>
+            <label class="f" data-has="h"><span data-i18n="hMm"></span><input type="number" data-prop="h" min="0.5" step="0.5"></label>
+          </div>
+          <div class="row">
+            <div class="seg">
+              <button data-set="rotation" data-val="0" data-num>0°</button>
+              <button data-set="rotation" data-val="90" data-num>90°</button>
+              <button data-set="rotation" data-val="180" data-num>180°</button>
+              <button data-set="rotation" data-val="270" data-num>270°</button>
+            </div>
+            <label class="f" style="min-width:70px"><input type="number" data-prop="rotation" min="-360" max="360" step="1"></label>
+          </div>
+          <div class="row">
+            <div class="seg" style="direction:ltr">
+              <button data-snap="left" data-i18n-title="snapL"><span data-icon="aL"></span></button>
+              <button data-snap="hcenter" data-i18n-title="snapHC"><span data-icon="aHC"></span></button>
+              <button data-snap="right" data-i18n-title="snapR"><span data-icon="aR"></span></button>
+            </div>
+            <div class="seg">
+              <button data-snap="top" data-i18n-title="snapT"><span data-icon="aT"></span></button>
+              <button data-snap="vcenter" data-i18n-title="snapVC"><span data-icon="aVC"></span></button>
+              <button data-snap="bottom" data-i18n-title="snapB"><span data-icon="aB"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== label ===== -->
+    <div class="panel" data-panel="label" hidden>
+      <div class="sec">
+        <h3 data-i18n="labelSize"></h3>
+        <label class="f"><span data-i18n="preset"></span><select id="selPreset"></select></label>
+        <div class="row">
+          <label class="f"><span data-i18n="lengthMm"></span><input type="number" id="numLen" min="10" max="200" step="0.5"></label>
+          <label class="f"><span data-i18n="widthMm"></span><input type="number" id="numWid" min="8" max="20" step="0.5"></label>
+        </div>
+        <div class="row" id="orientRow">
+          <div class="f"><span data-i18n="orientation"></span>
+            <div class="seg" id="segOrient">
+              <button data-orient="h"><span data-i18n="horizontal"></span></button>
+              <button data-orient="v"><span data-i18n="vertical"></span></button>
+            </div>
+          </div>
+        </div>
+        <p class="note" data-i18n="printableNote"></p>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="border"></h3>
+        <select id="selBorder"></select>
+      </div>
+      <div class="sec">
+        <label class="chk"><input type="checkbox" id="chkCable"> <b data-i18n="cable"></b></label>
+        <p class="note" data-i18n="cableNote"></p>
+        <div id="cableOpts">
+          <div class="row">
+            <label class="f"><span data-i18n="tailMm"></span><input type="number" id="numTail" min="0" max="150" step="1"></label>
+            <label class="f"><span data-i18n="tailSide"></span><select id="selTailSide"></select></label>
+          </div>
+          <div class="row">
+            <label class="f"><span data-i18n="parts"></span><select id="selSplit"></select></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== data ===== -->
+    <div class="panel" data-panel="data" hidden>
+      <div class="sec">
+        <h3 data-i18n="counterH"></h3>
+        <div class="row">
+          <label class="f"><span data-i18n="nStart"></span><input type="number" id="nStart" step="1"></label>
+          <label class="f"><span data-i18n="nStep"></span><input type="number" id="nStep" step="1"></label>
+          <label class="f"><span data-i18n="nPad"></span><input type="number" id="nPad" min="0" max="10" step="1"></label>
+          <label class="f"><span data-i18n="nCount"></span><input type="number" id="nCount" min="1" max="999" step="1"></label>
+        </div>
+        <p class="note" data-i18n="counterNote"></p>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="dateH"></h3>
+        <div class="row">
+          <label class="f w2"><span data-i18n="dateFmt"></span><select id="selDateFmt"></select></label>
+          <label class="f"><span data-i18n="timeFmt"></span><select id="selTimeFmt"><option value="HH:mm">14:30</option><option value="HH:mm:ss">14:30:05</option></select></label>
+        </div>
+        <p class="note" data-i18n="dateNote"></p>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="dataH"></h3>
+        <div class="row">
+          <button class="btn" id="btnDataFile"><span data-icon="upload"></span><span data-i18n="dataFile"></span></button>
+          <button class="btn" id="btnDataClear" hidden><span data-icon="trash"></span><span data-i18n="dataClear"></span></button>
+        </div>
+        <label class="f" style="margin-top:10px"><span data-i18n="dataPaste"></span><textarea id="dataPaste" dir="auto" rows="3" style="font-size:13px"></textarea></label>
+        <div class="row"><button class="btn" id="btnDataPaste" data-i18n="dataApply"></button></div>
+        <p class="note" id="dataInfo" data-i18n="dataNote"></p>
+        <div style="overflow:auto"><table class="datatable" id="dataTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ===== print ===== -->
+    <div class="panel" data-panel="print" hidden>
+      <div class="sec">
+        <h3 data-i18n="printerH"></h3>
+        <div id="btWarn" class="warn" hidden></div>
+        <div class="row">
+          <button class="btn dark" id="btnConnect2"><span data-icon="bt"></span><span id="connLbl"></span></button>
+        </div>
+        <p class="note" id="printerInfo"></p>
+        <div class="row">
+          <label class="f"><span data-i18n="model"></span><select id="selModel"></select></label>
+          <label class="f"><span data-i18n="task"></span><select id="selTask"></select></label>
+        </div>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="chkShowAll"> <span data-i18n="showAll"></span></label>
+        <p class="note" data-i18n="taskHelp"></p>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="printSettings"></h3>
+        <div class="row">
+          <label class="f"><span data-i18n="copies"></span><input type="number" id="numCopies" min="1" max="99" step="1"></label>
+          <label class="f"><span data-i18n="density"></span><select id="selDensity"></select></label>
+        </div>
+        <div class="row"><label class="f"><span data-i18n="labelType"></span><select id="selLabelType"></select></label></div>
+        <div class="row">
+          <label class="f"><span><span data-i18n="threshold"></span> <b id="thVal"></b></span><input type="range" id="rngThreshold" min="40" max="230" step="1"></label>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label class="chk" style="flex:1"><input type="checkbox" id="chkMirror"> <span data-i18n="mirror"></span></label>
+          <label class="chk" style="flex:1"><input type="checkbox" id="chkInvertAll"> <span data-i18n="invertAll"></span></label>
+        </div>
+        <p class="note" id="batchInfo"></p>
+        <div class="row" style="margin-top:12px"><button class="btn dark bigprint" id="btnPrint2"><span data-icon="print"></span><span data-i18n="print"></span></button></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="calib"></h3>
+        <p class="note" style="margin-top:0" data-i18n="calibNote"></p>
+        <div class="row" style="margin-top:10px"><button class="btn wide" id="btnTestPrint"><span data-icon="target"></span><span data-i18n="testPrint"></span></button></div>
+        <div class="calib">
+          <span class="calname" data-i18n="alongLbl"></span>
+          <div class="stepper" style="direction:ltr">
+            <button class="btn" data-cal="x" data-d="-0.5"><span data-icon="arrL"></span><span data-i18n="moveLeft"></span></button>
+            <b id="calX"></b>
+            <button class="btn" data-cal="x" data-d="0.5"><span data-i18n="moveRight"></span><span data-icon="arrR"></span></button>
+          </div>
+          <span class="calname" data-i18n="acrossLbl"></span>
+          <div class="stepper" style="direction:ltr">
+            <button class="btn" data-cal="y" data-d="0.25"><span data-icon="arrU"></span><span data-i18n="moveUp"></span></button>
+            <b id="calY"></b>
+            <button class="btn" data-cal="y" data-d="-0.25"><span data-i18n="moveDown"></span><span data-icon="arrD"></span></button>
+          </div>
+        </div>
+        <div class="row"><button class="btn" id="btnCalReset" data-i18n="calReset"></button></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="quickH"></h3>
+        <div id="quickAccess"></div>
+      </div>
+      <div class="sec">
+        <h3 data-i18n="filesH"></h3>
+        <div class="row">
+          <button class="btn" id="btnExport"><span data-icon="save"></span><span data-i18n="exportJson"></span></button>
+          <button class="btn" id="btnImport"><span data-icon="upload"></span><span data-i18n="importJson"></span></button>
+          <button class="btn" id="btnPng"><span data-icon="image"></span><span data-i18n="exportPng"></span></button>
+        </div>
+        <div class="row"><button class="btn" id="btnClearLocal"><span data-icon="trash"></span><span data-i18n="clearLocal"></span></button></div>
+        <p class="note" data-i18n="privacyNote"></p>
+        <details style="margin-top:10px"><summary data-i18n="log"></summary><pre class="log" id="log"></pre></details>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="dlgTemplates">
+  <div class="dlg-head"><b data-i18n="templates"></b>
+    <button class="btn" id="btnSaveTpl"><span data-icon="save"></span><span data-i18n="saveTpl"></span></button>
+    <button class="btn sq" id="btnCloseTpl" data-i18n-title="close"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <h4 data-i18n="myTpl"></h4><div class="tgrid" id="myTplGrid"></div>
+    <h4 data-i18n="builtinTpl"></h4><div class="tgrid" id="tplGrid"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgSize" style="width:min(440px,94vw)">
+  <div class="sizeask">
+    <b style="font-size:16px" data-i18n="sizeAskTitle"></b>
+    <canvas id="sizeAskCanvas" width="360" height="150"></canvas>
+    <div class="big" id="sizeAskVal"></div>
+    <p class="note" style="margin:0" data-i18n="sizeAskBody"></p>
+    <div class="row"><button class="btn dark" id="btnSizeYes" data-i18n="sizeYes"></button><button class="btn" id="btnSizeChange" data-i18n="sizeChange"></button></div>
+  </div>
+</dialog>
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><progress id="toastProg" max="100" hidden></progress><button id="toastBtn" hidden></button></div>
+
+<input type="file" id="fileImage" accept="image/*" hidden>
+<input type="file" id="fileFont" accept=".ttf,.otf,.woff,.woff2" hidden>
+<input type="file" id="fileData" accept=".csv,.tsv,.txt,.xlsx" hidden>
+<input type="file" id="fileDesign" accept=".json,application/json" hidden>
+<noscript><p style="padding:20px">JavaScript is required.</p></noscript>
+<script>
+/* ---------- QR code generator (byte mode, UTF-8, ECC L/M/Q/H, versions 1–40) ---------- */
+const QR = (() => {
+  const ECC_CW = [
+    [-1, 7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+    [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],
+    [-1,13,22,18,26,18,24,18,22,20,24,28,26,24,20,30,24,28,28,26,30,28,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+    [-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30]];
+  const BLOCKS = [
+    [-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+    [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],
+    [-1,1,1,2,2,4,4,6,6,8,8,8,10,12,16,12,17,16,18,21,20,23,23,25,27,29,34,34,35,38,40,43,45,48,51,53,56,59,62,65,68],
+    [-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81]];
+  const ECL_IDX = { L: 0, M: 1, Q: 2, H: 3 };
+  const ECL_BITS = { L: 1, M: 0, Q: 3, H: 2 };
+  const rawModules = (v) => {
+    let r = (16 * v + 128) * v + 64;
+    if (v >= 2) { const na = Math.floor(v / 7) + 2; r -= (25 * na - 10) * na - 55; if (v >= 7) r -= 36; }
+    return r;
+  };
+  const dataCodewords = (v, e) => Math.floor(rawModules(v) / 8) - ECC_CW[ECL_IDX[e]][v] * BLOCKS[ECL_IDX[e]][v];
+  const gfMul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  const rsDivisor = (deg) => {
+    const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1;
+    for (let i = 0; i < deg; i++) {
+      for (let j = 0; j < r.length; j++) { r[j] = gfMul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; }
+      root = gfMul(root, 0x02);
+    }
+    return r;
+  };
+  const rsRemainder = (data, div) => {
+    const r = div.map(() => 0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= gfMul(c, f); }); }
+    return r;
+  };
+  const alignPos = (v) => {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, size = v * 4 + 17;
+    const step = Math.floor((v * 8 + n * 3 + 5) / (n * 4 - 4)) * 2;
+    const res = [6]; for (let p = size - 7; res.length < n; p -= step) res.splice(1, 0, p);
+    return res;
+  };
+  function encode(text, ecl = 'M') {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let ver = 0;
+    for (let v = 1; v <= 40; v++) {
+      const ccBits = v < 10 ? 8 : 16;
+      if (4 + ccBits + bytes.length * 8 <= dataCodewords(v, ecl) * 8) { ver = v; break; }
+    }
+    if (!ver) throw new Error('QR data too long');
+    const ccBits = ver < 10 ? 8 : 16;
+    const bits = [];
+    const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    push(4, 4); push(bytes.length, ccBits); bytes.forEach(b => push(b, 8));
+    const cap = dataCodewords(ver, ecl) * 8;
+    push(0, Math.min(4, cap - bits.length));
+    push(0, (8 - bits.length % 8) % 8);
+    for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) push(pad, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; data.push(b); }
+    // ECC + interleave
+    const nb = BLOCKS[ECL_IDX[ecl]][ver], eccLen = ECC_CW[ECL_IDX[ecl]][ver];
+    const raw = Math.floor(rawModules(ver) / 8), nShort = nb - raw % nb, shortLen = Math.floor(raw / nb);
+    const div = rsDivisor(eccLen), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = data.slice(k, k + shortLen - eccLen + (i < nShort ? 0 : 1)); k += dat.length;
+      const ecc = rsRemainder(dat, div); if (i < nShort) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
+    const cw = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - eccLen || j >= nShort) cw.push(b[i]); });
+    // matrix
+    const size = ver * 4 + 17;
+    const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const setF = (x, y, d) => { mod[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4); } };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const ap = alignPos(ver), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) setF(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const formatBits = (mask) => {
+      const d = (ECL_BITS[ecl] << 3) | mask; let r = d;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, bit = (i) => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) setF(8, i, bit(i));
+      setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) setF(8, size - 15 + i, bit(i));
+      setF(8, size - 8, true);
+    };
+    formatBits(0);
+    if (ver >= 7) {
+      let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+      const b = (ver << 12) | r;
+      for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) === 1, a = size - 11 + i % 3, c = Math.floor(i / 3); setF(a, c, d); setF(c, a, d); }
+    }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < cw.length * 8) { mod[y][x] = ((cw[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; }
+      }
+    }
+    const maskFn = [
+      (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+      (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0];
+    const applyMask = (m) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && maskFn[m](x, y)) mod[y][x] = !mod[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      const lineP = (get) => {
+        for (let a = 0; a < size; a++) {
+          let run = 1;
+          for (let b = 1; b <= size; b++) {
+            if (b < size && get(a, b) === get(a, b - 1)) run++;
+            else { if (run >= 5) p += run - 2; run = 1; }
+          }
+          for (let b = 0; b + 10 < size; b++) {
+            const s = []; for (let k = 0; k < 11; k++) s.push(get(a, b + k) ? 1 : 0);
+            const t = s.join('');
+            if (t === '10111010000' || t === '00001011101') p += 40;
+          }
+        }
+      };
+      lineP((a, b) => mod[a][b]); lineP((a, b) => mod[b][a]);
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+        const c = mod[y][x]; if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3;
+      }
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (mod[y][x]) dark++;
+      const total = size * size; p += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) { applyMask(m); formatBits(m); const p = penalty(); if (p < bestP) { bestP = p; best = m; } applyMask(m); }
+    applyMask(best); formatBits(best);
+    return { size, version: ver, modules: mod };
+  }
+  return { encode };
+})();
+
+/* ---------- 1D barcodes: Code 128 (auto B/C), Code 39, EAN-13, EAN-8, UPC-A ---------- */
+const BARCODE = (() => {
+  const C128 = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+  const widthsToBits = (w) => { const out = []; let bar = true; for (const ch of w) { for (let i = 0; i < +ch; i++) out.push(bar ? 1 : 0); bar = !bar; } return out; };
+  function code128(s) {
+    for (const ch of s) { const c = ch.charCodeAt(0); if (c < 32 || c > 126) throw new Error('Code 128: English letters, digits and symbols only'); }
+    if (!s.length) throw new Error('empty');
+    const codes = []; let set = null, i = 0;
+    const digitRun = (k) => { let n = 0; while (k + n < s.length && s[k + n] >= '0' && s[k + n] <= '9') n++; return n; };
+    while (i < s.length) {
+      const d = digitRun(i);
+      const useC = d >= 4 || (set === null && d === s.length && d >= 2 && d % 2 === 0) || (set === 'C' && d >= 2);
+      if (useC) {
+        if (set !== 'C') { codes.push(set === null ? 105 : 99); set = 'C'; }
+        const take = d - (d % 2);
+        for (let k = 0; k < take; k += 2) codes.push(+s.substr(i + k, 2));
+        i += take;
+      } else {
+        if (set !== 'B') { codes.push(set === null ? 104 : 100); set = 'B'; }
+        codes.push(s.charCodeAt(i) - 32); i++;
+      }
+    }
+    let sum = codes[0]; for (let k = 1; k < codes.length; k++) sum += codes[k] * k;
+    codes.push(sum % 103, 106);
+    return { bits: codes.flatMap(c => widthsToBits(C128[c])), text: s };
+  }
+  const C39_CHARS = '1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ-. *';
+  const C39_BARS = ['wnnnw','nwnnw','wwnnn','nnwnw','wnwnn','nwwnn','nnnww','wnnwn','nwnwn','nnwwn'];
+  const C39_SPACE = [1, 2, 3, 0];           // wide-space index for digits, A–J, K–T, U–*
+  const C39_SPECIAL = { '$': 'wwwn', '/': 'wwnw', '+': 'wnww', '%': 'nwww' };
+  function c39pattern(ch) {
+    let bars, spaces;
+    if (C39_SPECIAL[ch]) { bars = 'nnnnn'; spaces = C39_SPECIAL[ch]; }
+    else {
+      const idx = C39_CHARS.indexOf(ch); if (idx < 0) return null;
+      bars = C39_BARS[idx % 10]; const ws = C39_SPACE[Math.floor(idx / 10)];
+      spaces = [0, 1, 2, 3].map(k => k === ws ? 'w' : 'n').join('');
+    }
+    let p = ''; for (let k = 0; k < 5; k++) { p += bars[k]; if (k < 4) p += spaces[k]; }
+    return p;
+  }
+  function code39(s) {
+    s = s.toUpperCase();
+    if (!s.length) throw new Error('empty');
+    if (s.includes('*')) throw new Error('Code 39: A–Z, 0–9 and - . $ / + % space only');
+    const bits = [];
+    for (const ch of '*' + s + '*') {
+      const p = c39pattern(ch);
+      if (!p) throw new Error('Code 39: A–Z, 0–9 and - . $ / + % space only');
+      let bar = true;
+      for (const w of p) { const n = w === 'w' ? 3 : 1; for (let i = 0; i < n; i++) bits.push(bar ? 1 : 0); bar = !bar; }
+      bits.push(0);
+    }
+    bits.pop();
+    return { bits, text: s };
+  }
+  const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+  const G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+  const R = L.map(c => c.replace(/./g, b => b === '0' ? '1' : '0'));
+  const PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+  const check = (digits, wOdd, wEven) => { let s = 0; digits.split('').forEach((d, i) => { s += +d * (i % 2 === 0 ? wOdd : wEven); }); return (10 - s % 10) % 10; };
+  const toBits = (str) => str.split('').map(Number);
+  function ean13(s, upc = false) {
+    const need = upc ? 11 : 12;
+    if (!/^\d+$/.test(s) || (s.length !== need && s.length !== need + 1)) throw new Error(upc ? 'UPC-A: 11 or 12 digits' : 'EAN-13: 12 or 13 digits');
+    let d = upc ? '0' + s.slice(0, 11) : s.slice(0, 12);
+    const c = check(d, 1, 3);
+    if (s.length === need + 1 && +s[need] !== c) throw new Error('check digit should be ' + c);
+    d += c;
+    let b = '101';
+    const par = PAR[+d[0]];
+    for (let i = 1; i <= 6; i++) b += (par[i - 1] === 'L' ? L : G)[+d[i]];
+    b += '01010';
+    for (let i = 7; i <= 12; i++) b += R[+d[i]];
+    b += '101';
+    return { bits: toBits(b), text: upc ? d.slice(1) : d };
+  }
+  function ean8(s) {
+    if (!/^\d+$/.test(s) || (s.length !== 7 && s.length !== 8)) throw new Error('EAN-8: 7 or 8 digits');
+    let d = s.slice(0, 7); const c = check(d, 3, 1);
+    if (s.length === 8 && +s[7] !== c) throw new Error('check digit should be ' + c);
+    d += c;
+    let b = '101'; for (let i = 0; i < 4; i++) b += L[+d[i]]; b += '01010'; for (let i = 4; i < 8; i++) b += R[+d[i]]; b += '101';
+    return { bits: toBits(b), text: d };
+  }
+  function encode(format, data) {
+    switch (format) {
+      case 'code128': return code128(data);
+      case 'code39': return code39(data);
+      case 'ean13': return ean13(data);
+      case 'upca': return ean13(data, true);
+      case 'ean8': return ean8(data);
+    }
+    throw new Error('unknown format');
+  }
+  return { encode, _c128: C128 };
+})();
+
+'use strict';
+/* =====================================================================
+   D11 label studio — single file, offline, no tracking.
+   Printer protocol based on NiimBlue / niimbluelib (MIT) and printers.niim.blue.
+   ===================================================================== */
+
+/* ------------------------------ i18n ------------------------------ */
+const I18N = {
+he: {
+  appName:'מדבקות D11', appSub:'עורך והדפסה ל-Niimbot', templates:'תבניות', undo:'בטל (Ctrl+Z)', redo:'בצע שוב (Ctrl+Y)', print:'הדפס',
+  tText:'טקסט', tQr:'QR', tBarcode:'ברקוד', tImage:'תמונה', tIcon:'אייקון', tShape:'צורה', tLine:'קו', tTable:'טבלה', tDate:'תאריך', tCounter:'מספור',
+  zoomOut:'הקטן', zoomIn:'הגדל', fit:'התאם', monoView:'שחור-לבן', dropHere:'שחרר כאן תמונה, קובץ נתונים או עיצוב',
+  asPrinted:'כך זה יודפס:', hint:'גרירה מזיזה. הנקודה בפינה משנה גודל, העיגול למעלה מסובב. חיצים להזזה עדינה, Ctrl+C / Ctrl+V להעתקה, אפשר גם להדביק תמונה.',
+  tabEl:'רכיב', tabLabel:'מדבקה', tabData:'נתונים', tabPrint:'הדפסה',
+  noSel:'בחר רכיב במדבקה, או הוסף טקסט, QR, ברקוד או תמונה מסרגל הכלים.',
+  front:'קדימה', back:'אחורה', lock:'נעילה', duplicate:'שכפל (Ctrl+D)', del:'מחק',
+  content:'תוכן', font:'גופן', sizePt:'גודל (נק׳)', fitText:'התאם למדבקה', bold:'מודגש', italic:'נטוי', underline:'קו תחתון',
+  alignR:'יישור לימין', alignC:'מרכז', alignL:'יישור לשמאל', invert:'לבן על שחור', vText:'טקסט אנכי',
+  dir:'כיוון', lineH:'מרווח שורות', spacing:'ריווח אותיות (מ״מ)', autoFit:'התאמה אוטומטית לגודל המדבקה',
+  fontUpload:'העלה גופן', fontLocal:'גופני המחשב',
+  qrType:'סוג תוכן', ecc:'תיקון שגיאות', qrText:'טקסט או קישור', ssid:'שם הרשת', password:'סיסמה', security:'אבטחה', hiddenNet:'רשת מוסתרת',
+  phone:'טלפון', message:'הודעה', email:'אימייל', subject:'נושא', name:'שם',
+  bcData:'נתונים', bcFormat:'סוג', showText:'הצג מספר מתחת', textPt:'גודל (נק׳)',
+  bcNote:'רוחב הקווים מעוגל לנקודות של ראש ההדפסה, כדי שהסורק יקרא את הברקוד.',
+  replaceImg:'החלף תמונה', dither:'המרה לשחור-לבן', brightness:'בהירות', contrast:'ניגודיות', invertImg:'היפוך', keepAspect:'שמור פרופורציות',
+  rect:'מלבן', round:'מלבן מעוגל', ellipse:'אליפסה', filled:'מילוי', strokeMm:'עובי קו (מ״מ)', radiusMm:'רדיוס (מ״מ)', dashed:'מקווקו',
+  tableData:'תאים: | בין עמודות, שורה חדשה בין שורות', headBold:'שורה ראשונה מודגשת',
+  placement:'מיקום וגודל', mm:'מ״מ', wMm:'רוחב', hMm:'גובה',
+  snapL:'הצמד לשמאל', snapHC:'מרכז לאורך', snapR:'הצמד לימין', snapT:'הצמד למעלה', snapVC:'מרכז לרוחב', snapB:'הצמד למטה',
+  labelSize:'גודל המדבקה', preset:'גודל מוכן', lengthMm:'אורך (מ״מ)', widthMm:'רוחב (מ״מ)', orientation:'כיוון עיצוב', horizontal:'אופקי', vertical:'אנכי',
+  printableNote:'האזור המקווקו לא מודפס: ראש ההדפסה של D11 ברוחב 12 מ״מ.',
+  border:'מסגרת', cable:'מדבקת כבל (דגל עם זנב)', cableNote:'הזנב נכרך סביב הכבל, ושני החצאים נדבקים גב אל גב. מעצבים חצי אחד, והשני נוצר אוטומטית.',
+  tailMm:'אורך הזנב (מ״מ)', tailSide:'צד הזנב', parts:'חלק שני',
+  counterH:'מספור רץ', nStart:'מתחיל מ-', nStep:'קפיצה', nPad:'ספרות', nCount:'כמה מדבקות',
+  counterNote:'כתוב {n} בטקסט, ב-QR או בברקוד, וכל מדבקה תקבל את המספר הבא.',
+  dateH:'תאריך ושעה', dateFmt:'תבנית תאריך', timeFmt:'שעה', dateNote:'{date} הוא תאריך ההדפסה, {date+30} הוא 30 יום אחריו (מתאים לתאריך תפוגה), ו-{time} היא השעה.',
+  dataH:'נתונים מקובץ (הדפסה סדרתית)', dataFile:'פתח CSV או Excel', dataClear:'נקה נתונים', dataPaste:'או הדבק טבלה מ-Excel / Google Sheets', dataApply:'השתמש בטבלה',
+  dataNote:'השורה הראשונה היא כותרות. לחץ על כותרת כדי להוסיף אותה לרכיב הנבחר. עמודה בשם "כמות" או $times קובעת כמה עותקים מכל שורה.',
+  printerH:'מדפסת', model:'דגם', task:'פרוטוקול הדפסה', showAll:'הצג את כל מכשירי הבלוטות׳ בחיפוש',
+  taskHelp:'אם המדפסת מחוברת אבל לא יוצאת מדבקה, נסה פרוטוקול אחר: D11_V1 או D110 ל-D11 רגיל, B1 ל-D11_H.',
+  printSettings:'הגדרות הדפסה', copies:'עותקים', density:'כהות', labelType:'סוג נייר', threshold:'סף שחור-לבן', mirror:'הדפסת מראה', invertAll:'היפוך צבעים',
+  calib:'כיול מיקום', calibNote:'הדפס דף בדיקה. המסגרת צריכה להיות במרכז המדבקה, והקווים הקטנים הם מילימטרים. אם המסגרת זזה או נחתכת בצד אחד, הזז לכיוון ההפוך ובדוק שוב. הכיול נשמר במחשב.',
+  testPrint:'הדפס דף בדיקה', alongLbl:'לאורך', acrossLbl:'לרוחב', moveLeft:'שמאלה', moveRight:'ימינה', moveUp:'למעלה', moveDown:'למטה', calReset:'אפס כיול',
+  testDone:'דף הבדיקה הודפס. המסגרת במרכז? אם לא, הזז לכיוון ההפוך.', sizeTitle:'גודל המדבקה (לחץ לשינוי)',
+  sizeAskTitle:'זה גודל המדבקות בגליל?', sizeAskBody:'אם הגודל בעורך שונה מהמדבקה עצמה, ההדפסה תזוז הצידה ותיחתך. השאלה תופיע רק פעם אחת לכל גודל.', sizeYes:'כן, הדפס', sizeChange:'לא, אשנה גודל',
+  install:'התקן', quickH:'גישה מהירה (מסך הבית)', qaRunning:'הכלי פתוח עכשיו כאפליקציה מותקנת.',
+  qaCan:'אפשר להתקין את הכלי כאפליקציה. הוא יופיע במסך הבית או בתפריט התחל, וייפתח בחלון משלו גם בלי אינטרנט.',
+  qaHttps:'כדי להוסיף למסך הבית: בתפריט של Chrome (⋮) בחר "הוספה למסך הבית" או "התקנת אפליקציה".',
+  qaFile:'הקובץ פתוח מהמחשב, ולכן Chrome לא מאפשר להתקין אותו. כדי שיופיע במסך הבית של הטלפון או כאפליקציה במחשב, מעלים את תיקיית האפליקציה לכתובת אינטרנט (למשל GitHub Pages, ההוראות בקובץ שבתוך התיקייה) ופותחים משם.',
+  qaPc:'בינתיים, במחשב: Ctrl+D שומר אותו בסימניות, ו-Ctrl+Shift+B מציג את סרגל הסימניות.',
+  filesH:'קבצים ופרטיות', exportJson:'שמור עיצוב לקובץ', importJson:'פתח עיצוב', exportPng:'שמור כתמונה', clearLocal:'מחק את מה שנשמר בדפדפן',
+  privacyNote:'העיצוב האחרון והתבניות שלך נשמרים רק בדפדפן במחשב הזה. העמוד חוסם כל גישה לאינטרנט.',
+  log:'יומן תקשורת עם המדפסת', saveTpl:'שמור את העיצוב כתבנית', close:'סגור', myTpl:'התבניות שלי', builtinTpl:'תבניות מוכנות',
+  connect:'התחבר למדפסת', disconnect:'התנתק', stDisconnected:'לא מחובר', stConnecting:'מתחבר…', stConnected:'מחובר', stPrinting:'מדפיס…',
+  langBtn:'English', dirAuto:'אוטומטי', dirRtl:'ימין לשמאל', dirLtr:'שמאל לימין',
+  qtText:'טקסט / קישור', qtWifi:'רשת Wi-Fi', qtPhone:'טלפון', qtSms:'SMS', qtEmail:'אימייל', qtContact:'איש קשר', nopass:'ללא סיסמה',
+  dithFs:'פיזור (Floyd–Steinberg)', dithAtk:'פיזור עדין (Atkinson)', dithBayer:'רשת נקודות', dithThr:'סף פשוט',
+  bNone:'ללא', bThin:'קו דק', bThick:'קו עבה', bDouble:'קו כפול', bRounded:'מעוגלת', bDashed:'מקווקו',
+  tailRight:'ימין', tailLeft:'שמאל', split1:'ללא (חלק אחד)', split2copy:'עותק זהה', split2flip:'עותק הפוך (180°)',
+  presetCustom:'מותאם אישית', grpStd:'מדבקות רגילות', grpCable:'מדבקות כבל',
+  ltGap:'עם רווחים (רגיל)', ltClear:'שקוף', densityDef:'{n} (ברירת מחדל)', auto:'אוטומטי',
+  elText:'טקסט', elQr:'קוד QR', elBarcode:'ברקוד', elImage:'תמונה', elIcon:'אייקון', elShape:'צורה', elLine:'קו', elTable:'טבלה',
+  newText:'טקסט חדש', defaultText:'שלום Hello', dateText:'תאריך: {date}', counterText:'#{n}',
+  sending:'שולח… {p}%', printingPg:'מדפיס… {a}/{b}', labelOf:'מדבקה {i} מתוך {n}', done:'ההדפסה הסתיימה', stop:'עצור', stopping:'עוצר אחרי המדבקה הנוכחית…', stopped:'ההדפסה נעצרה',
+  batchInfo:'לחיצה על הדפס תדפיס {n} מדבקות שונות.', batchOne:'לחיצה על הדפס תדפיס מדבקה אחת × {c} עותקים.',
+  dataLoaded:'נטענו {r} שורות ו-{c} עמודות מ-{f}.', noTpl:'עוד אין תבניות שמורות. עצב מדבקה ולחץ "שמור את העיצוב כתבנית".',
+  tplName:'שם לתבנית:', confirmReplace:'להחליף את העיצוב הנוכחי בתבנית?', fontsLoaded:'נוספו {n} גופנים מהמחשב.', fontsNone:'הדפדפן לא אפשר גישה לגופני המחשב.',
+  fontLoaded:'הגופן "{f}" נוסף.', errFont:'לא הצלחתי לטעון את הגופן.', errImport:'הקובץ לא תקין.', errImage:'לא הצלחתי לפתוח את התמונה.', errData:'לא הצלחתי לקרוא את הטבלה.',
+  qrInfo:'גרסה {v}, {n}×{n} משבצות, {m} נקודות למשבצת.', qrSmall:'המשבצות קטנות מדי לסריקה אמינה. הגדל את ה-QR או קצר את התוכן.', qrErr:'התוכן ארוך מדי ל-QR.',
+  cleared:'הנתונים השמורים נמחקו.', copied:'הועתק', pasted:'הודבק',
+  errNoBt:'הדפדפן הזה לא תומך ב-Web Bluetooth. פתח את הקובץ ב-Chrome או Edge במחשב Windows או Mac, או בטלפון Android. במכונה וירטואלית בדרך כלל אין בלוטות׳.',
+  errRefused:'המדפסת סירבה להתחיל. בדוק שהמכסה סגורה ושיש מדבקות.', errPrinter:'שגיאת מדפסת (קוד {c}){m}', pe1:': המכסה פתוחה', pe2:': אין מדבקות', pe3:': סוללה חלשה',
+  errConnect:'החיבור נכשל: {m}', errNoChar:'לא נמצא ערוץ התקשורת של Niimbot במכשיר שנבחר.', errDisconnected:'המדפסת התנתקה.', cancelled:'החיבור בוטל.',
+  errFix:'תקן לפני הדפסה: {m}', connected:'מחובר ל-{d}',
+  tpl1:'שם גדול', tpl2:'מוצר, מחיר וברקוד', tpl3:'הוכן / בתוקף עד', tpl4:'QR עם כיתוב', tpl5:'Wi-Fi לאורחים', tpl6:'מספור מלאי', tpl7:'כבל רשת', tpl8:'צנצנת תבלינים', tpl9:'שביר', tpl10:'שם וטלפון', tpl11:'ארון ומדף',
+  ic:{home:'בית',star:'כוכב',heart:'לב',check:'וי',cross:'איקס',warning:'אזהרה',info:'מידע',phone:'טלפון',mail:'מעטפה',pin:'מיקום',wifi:'Wi-Fi',bolt:'חשמל',flame:'אש',snow:'קפוא',sun:'שמש',moon:'ירח',arrowR:'חץ',arrowU:'חץ למעלה',box:'חבילה',key:'מפתח',lock:'מנעול',plug:'תקע',drop:'טיפה',leaf:'עלה',cup:'כוס',gift:'מתנה',clock:'שעון',calendar:'לוח שנה',music:'מוזיקה',fragile:'שביר',magen:'מגן דוד',fork:'סכו״ם',recycle:'מחזור',person:'אדם'}
+},
+en: {
+  appName:'D11 Labels', appSub:'Niimbot editor & printer', templates:'Templates', undo:'Undo (Ctrl+Z)', redo:'Redo (Ctrl+Y)', print:'Print',
+  tText:'Text', tQr:'QR', tBarcode:'Barcode', tImage:'Image', tIcon:'Icon', tShape:'Shape', tLine:'Line', tTable:'Table', tDate:'Date', tCounter:'Number',
+  zoomOut:'Zoom out', zoomIn:'Zoom in', fit:'Fit', monoView:'Black & white', dropHere:'Drop an image, data file or design here',
+  asPrinted:'As printed:', hint:'Drag to move. The corner dot resizes, the top circle rotates. Arrow keys nudge, Ctrl+C / Ctrl+V copy, and you can paste images.',
+  tabEl:'Element', tabLabel:'Label', tabData:'Data', tabPrint:'Print',
+  noSel:'Select an element on the label, or add text, a QR code, a barcode or an image from the toolbar.',
+  front:'Bring forward', back:'Send backward', lock:'Lock', duplicate:'Duplicate (Ctrl+D)', del:'Delete',
+  content:'Content', font:'Font', sizePt:'Size (pt)', fitText:'Fit to label', bold:'Bold', italic:'Italic', underline:'Underline',
+  alignR:'Align right', alignC:'Center', alignL:'Align left', invert:'White on black', vText:'Vertical text',
+  dir:'Direction', lineH:'Line spacing', spacing:'Letter spacing (mm)', autoFit:'Automatically fit to the label',
+  fontUpload:'Upload font', fontLocal:'Computer fonts',
+  qrType:'Content type', ecc:'Error correction', qrText:'Text or link', ssid:'Network name', password:'Password', security:'Security', hiddenNet:'Hidden network',
+  phone:'Phone', message:'Message', email:'Email', subject:'Subject', name:'Name',
+  bcData:'Data', bcFormat:'Type', showText:'Show digits below', textPt:'Size (pt)',
+  bcNote:'Bar widths are rounded to whole print-head dots so scanners can read the barcode.',
+  replaceImg:'Replace image', dither:'Black & white conversion', brightness:'Brightness', contrast:'Contrast', invertImg:'Invert', keepAspect:'Keep proportions',
+  rect:'Rectangle', round:'Rounded rectangle', ellipse:'Ellipse', filled:'Fill', strokeMm:'Line width (mm)', radiusMm:'Radius (mm)', dashed:'Dashed',
+  tableData:'Cells: | between columns, new line between rows', headBold:'Bold first row',
+  placement:'Position and size', mm:'mm', wMm:'Width', hMm:'Height',
+  snapL:'Snap left', snapHC:'Center along length', snapR:'Snap right', snapT:'Snap top', snapVC:'Center across', snapB:'Snap bottom',
+  labelSize:'Label size', preset:'Preset', lengthMm:'Length (mm)', widthMm:'Width (mm)', orientation:'Design orientation', horizontal:'Horizontal', vertical:'Vertical',
+  printableNote:'The hatched area is not printed: the D11 print head is 12 mm wide.',
+  border:'Border', cable:'Cable label (flag with tail)', cableNote:'The tail wraps around the cable and the two halves stick back to back. Design one half; the other is generated.',
+  tailMm:'Tail length (mm)', tailSide:'Tail side', parts:'Second half',
+  counterH:'Running number', nStart:'Start at', nStep:'Step', nPad:'Digits', nCount:'How many labels',
+  counterNote:'Put {n} in text, a QR code or a barcode and each label gets the next number.',
+  dateH:'Date and time', dateFmt:'Date format', timeFmt:'Time', dateNote:'{date} is the print date, {date+30} is 30 days later (handy for expiry dates), and {time} is the time.',
+  dataH:'Data from a file (batch printing)', dataFile:'Open CSV or Excel', dataClear:'Clear data', dataPaste:'Or paste a table from Excel / Google Sheets', dataApply:'Use this table',
+  dataNote:'The first row holds the headers. Click a header to insert it into the selected element. A column named "copies" or $times sets how many copies of each row.',
+  printerH:'Printer', model:'Model', task:'Print protocol', showAll:'Show all Bluetooth devices when searching',
+  taskHelp:'If the printer connects but nothing prints, try another protocol: D11_V1 or D110 for a regular D11, B1 for D11_H.',
+  printSettings:'Print settings', copies:'Copies', density:'Darkness', labelType:'Paper type', threshold:'Black/white threshold', mirror:'Mirror print', invertAll:'Invert colors',
+  calib:'Position calibration', calibNote:'Print a test page. The frame should sit in the middle of the label; the small ticks are millimetres. If the frame is shifted or cut on one side, move it the other way and test again. Calibration is saved on this computer.',
+  testPrint:'Print test page', alongLbl:'Along', acrossLbl:'Across', moveLeft:'Left', moveRight:'Right', moveUp:'Up', moveDown:'Down', calReset:'Reset calibration',
+  testDone:'Test page printed. Is the frame centred? If not, move it the other way.', sizeTitle:'Label size (click to change)',
+  sizeAskTitle:'Is this the size of the labels in the roll?', sizeAskBody:'If the editor size differs from the real label, the print shifts sideways and gets cut off. You are asked once per size.', sizeYes:'Yes, print', sizeChange:'No, change size',
+  install:'Install', quickH:'Quick access (home screen)', qaRunning:'Running as an installed app.',
+  qaCan:'You can install this tool as an app. It appears on the home screen or Start menu and opens in its own window, even offline.',
+  qaHttps:'To add it to the home screen: open the Chrome menu (⋮) and choose "Add to Home screen" or "Install app".',
+  qaFile:'This file is opened from your computer, so Chrome cannot install it. To get it on your phone home screen or as a computer app, upload the app folder to a web address (for example GitHub Pages; steps are in the file inside the folder) and open it from there.',
+  qaPc:'Meanwhile on a computer: Ctrl+D bookmarks it and Ctrl+Shift+B shows the bookmarks bar.',
+  filesH:'Files and privacy', exportJson:'Save design to file', importJson:'Open design', exportPng:'Save as image', clearLocal:'Delete what this browser saved',
+  privacyNote:'Your last design and templates are saved only in this browser on this computer. The page blocks all internet access.',
+  log:'Printer communication log', saveTpl:'Save design as template', close:'Close', myTpl:'My templates', builtinTpl:'Ready-made templates',
+  connect:'Connect printer', disconnect:'Disconnect', stDisconnected:'Not connected', stConnecting:'Connecting…', stConnected:'Connected', stPrinting:'Printing…',
+  langBtn:'עברית', dirAuto:'Auto', dirRtl:'Right to left', dirLtr:'Left to right',
+  qtText:'Text / link', qtWifi:'Wi-Fi network', qtPhone:'Phone', qtSms:'SMS', qtEmail:'Email', qtContact:'Contact', nopass:'No password',
+  dithFs:'Diffusion (Floyd–Steinberg)', dithAtk:'Soft diffusion (Atkinson)', dithBayer:'Dot pattern', dithThr:'Simple threshold',
+  bNone:'None', bThin:'Thin line', bThick:'Thick line', bDouble:'Double line', bRounded:'Rounded', bDashed:'Dashed',
+  tailRight:'Right', tailLeft:'Left', split1:'None (one part)', split2copy:'Identical copy', split2flip:'Copy rotated 180°',
+  presetCustom:'Custom', grpStd:'Standard labels', grpCable:'Cable labels',
+  ltGap:'With gaps (standard)', ltClear:'Transparent', densityDef:'{n} (default)', auto:'Auto',
+  elText:'Text', elQr:'QR code', elBarcode:'Barcode', elImage:'Image', elIcon:'Icon', elShape:'Shape', elLine:'Line', elTable:'Table',
+  newText:'New text', defaultText:'שלום Hello', dateText:'Date: {date}', counterText:'#{n}',
+  sending:'Sending… {p}%', printingPg:'Printing… {a}/{b}', labelOf:'Label {i} of {n}', done:'Printing finished', stop:'Stop', stopping:'Stopping after the current label…', stopped:'Printing stopped',
+  batchInfo:'Print will produce {n} different labels.', batchOne:'Print will produce one label × {c} copies.',
+  dataLoaded:'Loaded {r} rows and {c} columns from {f}.', noTpl:'No saved templates yet. Design a label and click "Save design as template".',
+  tplName:'Template name:', confirmReplace:'Replace the current design with this template?', fontsLoaded:'Added {n} fonts from this computer.', fontsNone:'The browser did not allow access to computer fonts.',
+  fontLoaded:'Font "{f}" added.', errFont:'Could not load the font.', errImport:'Invalid file.', errImage:'Could not open the image.', errData:'Could not read the table.',
+  qrInfo:'Version {v}, {n}×{n} modules, {m} dots per module.', qrSmall:'Modules are too small to scan reliably. Make the QR bigger or shorten the content.', qrErr:'Too much content for a QR code.',
+  cleared:'Saved data deleted.', copied:'Copied', pasted:'Pasted',
+  errNoBt:'This browser does not support Web Bluetooth. Open the file in Chrome or Edge on Windows or Mac, or on an Android phone. Virtual machines usually have no Bluetooth.',
+  errRefused:'The printer refused to start. Check that the lid is closed and labels are loaded.', errPrinter:'Printer error (code {c}){m}', pe1:': lid open', pe2:': out of labels', pe3:': low battery',
+  errConnect:'Connection failed: {m}', errNoChar:'The Niimbot data channel was not found on the selected device.', errDisconnected:'The printer disconnected.', cancelled:'Connection cancelled.',
+  errFix:'Fix before printing: {m}', connected:'Connected to {d}',
+  tpl1:'Big name', tpl2:'Product, price & barcode', tpl3:'Made on / best before', tpl4:'QR with caption', tpl5:'Guest Wi-Fi', tpl6:'Inventory numbers', tpl7:'Network cable', tpl8:'Spice jar', tpl9:'Fragile', tpl10:'Name & phone', tpl11:'Cabinet & shelf',
+  ic:{home:'Home',star:'Star',heart:'Heart',check:'Check',cross:'Cross',warning:'Warning',info:'Info',phone:'Phone',mail:'Mail',pin:'Location',wifi:'Wi-Fi',bolt:'Power',flame:'Fire',snow:'Frozen',sun:'Sun',moon:'Moon',arrowR:'Arrow',arrowU:'Arrow up',box:'Package',key:'Key',lock:'Lock',plug:'Plug',drop:'Drop',leaf:'Leaf',cup:'Cup',gift:'Gift',clock:'Clock',calendar:'Calendar',music:'Music',fragile:'Fragile',magen:'Star of David',fork:'Cutlery',recycle:'Recycle',person:'Person'}
+}};
+let lang = 'he';
+function t(key, vars) {
+  let s = I18N[lang][key] ?? I18N.he[key] ?? key;
+  if (vars) for (const k in vars) s = s.split('{' + k + '}').join(vars[k]);
+  return s;
+}
+
+/* ------------------------------ UI icons ------------------------------ */
+const UI_ICONS = {
+  layout:'M3 4h18v16H3z M3 9h18 M9 9v11', undo:'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3', redo:'M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3',
+  print:'M6 9V3h12v6 M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2 M6 14h12v7H6z',
+  text:'M5 7V4h14v3 M12 4v16 M9 20h6', qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2 M14 18h2v2 M18 18h2v2h-2',
+  barcode:'M4 5v14 M7 5v14 M10 5v14 M13.5 5v14 M16 5v14 M20 5v14', image:'M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M15.5 9.5h.01',
+  star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z', shape:'M3 3h10v10H3z M16 21a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  line:'M4 20L20 4', table:'M3 5h18v14H3z M3 10h18 M3 15h18 M10 5v14', calendar:'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
+  hash:'M5 9h15 M4 15h15 M10 4 8 20 M16 4l-2 16', minus:'M5 12h14', plus:'M12 5v14 M5 12h14',
+  eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', chevR:'M9 6l6 6-6 6', chevL:'M15 6l-6 6 6 6',
+  cursor:'M5 3l14 7-6 2-2 6z', up:'M12 19V5 M6 11l6-6 6 6', down:'M12 5v14 M6 13l6 6 6-6', lock:'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  copy:'M8 8h12v12H8z M4 16V4h12', trash:'M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3', fit:'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+  alR:'M4 6h16 M10 12h10 M6 18h14', alC:'M4 6h16 M7 12h10 M5 18h14', alL:'M4 6h16 M4 12h10 M4 18h14',
+  invert:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z M12 3v18 M12 7h4 M12 11h6 M12 15h5', vtext:'M8 4h8 M12 4v6 M8 14h8 M12 14v6',
+  upload:'M12 16V4 M7 9l5-5 5 5 M4 20h16', font:'M5 19L11 5l6 14 M7.5 14h7', sqr:'M5 5h14v14H5z',
+  rsqr:'M9 5h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z', circle:'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  aL:'M4 4v16 M8 8h10v3H8z M8 13h6v3H8z', aHC:'M12 4v16 M7 8h10v3H7z M9 13h6v3H9z', aR:'M20 4v16 M6 8h10v3H6z M10 13h6v3h-6z',
+  aT:'M4 4h16 M8 8v10h3V8z M13 8v6h3V8z', aVC:'M4 12h16 M8 7v10h3V7z M13 9v6h3V9z', aB:'M4 20h16 M8 6v10h3V6z M13 10v6h3v-6z',
+  bt:'M7 7l10 10-5 4V3l5 4L7 17', ruler:'M3 8h18v8H3z M7 8v3 M11 8v4 M15 8v3 M19 8v4', install:'M12 3v12 M7 10l5 5 5-5 M5 21h14',
+  target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v4 M12 18v4 M2 12h4 M18 12h4',
+  arrL:'M19 12H5 M11 6l-6 6 6 6', arrR:'M5 12h14 M13 6l6 6-6 6', arrU:'M12 19V5 M6 11l6-6 6 6', arrD:'M12 5v14 M6 13l6 6 6-6', save:'M5 4h11l3 3v13H5z M8 4v5h7V4 M8 14h8v6H8z', x:'M6 6l12 12 M18 6L6 18'
+};
+const svgIcon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${UI_ICONS[name] || ''}"/></svg>`;
+
+/* ------------------------------ printable icons (24×24) ------------------------------ */
+function F(c, d, eo) { c.fill(new Path2D(d), eo ? 'evenodd' : 'nonzero'); }
+function S(c, d, lw = 2) { c.lineWidth = lw; c.stroke(new Path2D(d)); }
+function Ci(c, x, y, r, fill = true, lw = 2) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); if (fill) c.fill(); else { c.lineWidth = lw; c.stroke(); } }
+const ICONS = {
+  home: c => F(c, 'M12 2.5 1.5 12h3v9.5h6v-6h3v6h6V12h3z'),
+  star: c => { const p = new Path2D(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4.6 : 10.5, a = -Math.PI / 2 + i * Math.PI / 5; const x = 12 + r * Math.cos(a), y = 12.8 + r * Math.sin(a); i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); c.fill(p); },
+  heart: c => F(c, 'M12 21s-9-6.5-9-12.5C3 5.5 5.4 3.5 8 3.5c1.8 0 3.2 1.1 4 2.5.8-1.4 2.2-2.5 4-2.5 2.6 0 5 2 5 5 0 6-9 12.5-9 12.5z'),
+  check: c => F(c, 'M3.5 12.5l3-3 3.8 3.8 7.7-7.8 3 3L10.3 19.3z'),
+  cross: c => F(c, 'M5.6 3.5 12 9.9l6.4-6.4 2.1 2.1-6.4 6.4 6.4 6.4-2.1 2.1-6.4-6.4-6.4 6.4-2.1-2.1 6.4-6.4-6.4-6.4z'),
+  warning: c => F(c, 'M12 1.5 23.5 21.5h-23z M10.8 8.5h2.4v7h-2.4z M10.8 17h2.4v2.4h-2.4z', true),
+  info: c => F(c, 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0z M10.8 10h2.4v8h-2.4z M10.8 5.8h2.4v2.4h-2.4z', true),
+  phone: c => F(c, 'M7.5 1.5h9a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2z M7.5 4.5v13.5h9V4.5z M11 19.3h2v1.6h-2z', true),
+  mail: c => F(c, 'M1.5 4.5h21v15h-21z M3.5 7.2V17.5h17V7.2L12 13.2z M5.3 6.5 12 11.2l6.7-4.7z', true),
+  pin: c => F(c, 'M12 1.5c-4.1 0-7.5 3.2-7.5 7.4 0 5.4 7.5 13.6 7.5 13.6s7.5-8.2 7.5-13.6c0-4.2-3.4-7.4-7.5-7.4z M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0z', true),
+  wifi: c => { S(c, 'M2 9.2a14.5 14.5 0 0 1 20 0 M5.3 12.8a9.5 9.5 0 0 1 13.4 0 M8.6 16.3a4.7 4.7 0 0 1 6.8 0', 2.4); Ci(c, 12, 19.8, 1.8); },
+  bolt: c => F(c, 'M13.5 1.5 3.5 14h7.5l-1 8.5L20.5 9.5H13z'),
+  flame: c => F(c, 'M12 1.5c1 4.5 6.5 6.8 6.5 13a6.5 6.5 0 0 1-13 0c0-3.6 2.1-5.4 3.2-7.6.6 2.1 1.6 3.2 2.8 3.8-.5-3.6.1-6.4.5-9.2z'),
+  snow: c => { c.lineWidth = 2; for (let k = 0; k < 3; k++) { c.save(); c.translate(12, 12); c.rotate(k * Math.PI / 3); S(c, 'M0 -10V10 M-3 -7.5 0 -5 3 -7.5 M-3 7.5 0 5 3 7.5', 2); c.restore(); } },
+  sun: c => { Ci(c, 12, 12, 4.6); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; c.lineWidth = 2.2; c.beginPath(); c.moveTo(12 + 7 * Math.cos(a), 12 + 7 * Math.sin(a)); c.lineTo(12 + 10.3 * Math.cos(a), 12 + 10.3 * Math.sin(a)); c.stroke(); } },
+  moon: c => F(c, 'M14.5 2.5A9.6 9.6 0 1 0 21.5 15 7.6 7.6 0 0 1 14.5 2.5z'),
+  arrowR: c => F(c, 'M2.5 9.5h11V4l8 8-8 8v-5.5h-11z'),
+  arrowU: c => F(c, 'M9.5 21.5v-11H4l8-8 8 8h-5.5v11z'),
+  box: c => { S(c, 'M12 2.5 20.5 7v10L12 21.5 3.5 17V7z M3.5 7 12 11.5 20.5 7 M12 11.5v10 M7.8 4.8l8.4 4.5', 2); },
+  key: c => { Ci(c, 7.5, 12, 4.3, false, 2.4); S(c, 'M11.8 12h9.7 M18.5 12v3.5 M15.5 12v2.5', 2.4); },
+  lock: c => { F(c, 'M4.5 10h15v12h-15z M11 14h2v4.5h-2z', true); S(c, 'M7.5 10V7a4.5 4.5 0 0 1 9 0v3', 2.4); },
+  plug: c => { S(c, 'M8.5 2v5 M15.5 2v5 M12 18v4', 2.4); F(c, 'M5 7h14v4a7 7 0 0 1-14 0z'); },
+  drop: c => F(c, 'M12 1.8S4.5 10 4.5 15a7.5 7.5 0 0 0 15 0C19.5 10 12 1.8 12 1.8z'),
+  leaf: c => { F(c, 'M21 2.5C10 2.5 3.5 8 3.5 15c0 2.2.8 4.2 1.5 5.2C6.6 13.4 11 10.3 15.2 9.4 11 11.4 8 15.4 7 21.2c7.6 0 14-5.4 14-18.7z'); },
+  cup: c => { F(c, 'M3 7.5h13v7.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z'); S(c, 'M16 9.5h1.8a2.7 2.7 0 0 1 0 5.4H16 M2.5 22.5h15', 2); },
+  gift: c => { F(c, 'M2.5 8.5h19v4.5h-19z M4 13h16v9H4z M11 8.5h2V22h-2z', true); S(c, 'M12 8.5C10.5 4.5 6.5 4.5 7.5 7c.6 1.5 4.5 1.5 4.5 1.5s3.9 0 4.5-1.5c1-2.5-3-2.5-4.5 1.5', 1.8); },
+  clock: c => { Ci(c, 12, 12, 9.5, false, 2.2); S(c, 'M12 6.5V12l3.8 2.4', 2.4); },
+  calendar: c => { F(c, 'M3 4.5h18v5H3z'); c.lineWidth = 2; c.strokeRect(3, 4.5, 18, 16.5); S(c, 'M7.5 2v4 M16.5 2v4', 2.2); F(c, 'M6 12h3v3H6z M10.5 12h3v3h-3z M15 12h3v3h-3z M6 16.5h3v3H6z M10.5 16.5h3v3h-3z'); },
+  music: c => { Ci(c, 6.5, 18, 3.2); Ci(c, 17.5, 15.5, 3.2); S(c, 'M9.6 18V5.2L20.6 3v12.5', 2.2); F(c, 'M9.6 5.2 20.6 3v3.6L9.6 8.8z'); },
+  fragile: c => F(c, 'M6.5 1.5h11c0 6.5-2.2 10-4.4 10.6V19.5h3.4v2.5H7.5v-2.5h3.4v-7.4C8.7 11.5 6.5 8 6.5 1.5z'),
+  magen: c => { c.lineJoin = 'miter'; S(c, 'M12 2.2 21 17.8H3z M12 21.8 3 6.2h18z', 1.9); },
+  fork: c => { S(c, 'M5.5 2v5.5a2.5 2.5 0 0 0 5 0V2 M8 2v20 M18 22V2c-2.5 1.8-3.5 6-3.5 10.5H18', 2); },
+  recycle: c => { for (let k = 0; k < 3; k++) { c.save(); c.translate(12, 12.5); c.rotate(k * 2 * Math.PI / 3); S(c, 'M-2.5 -8.2 2.6 -8.2 5.6 -3', 2.2); F(c, 'M7.6 -5 7.6 0.3 3 -2.4z'); c.restore(); } },
+  person: c => { Ci(c, 12, 6.5, 4.2); F(c, 'M3.5 22c0-5.2 3.8-8.5 8.5-8.5s8.5 3.3 8.5 8.5z'); }
+};
+
+/* ------------------------------ constants ------------------------------ */
+const PT_MM = 25.4 / 72, HEAD_MM = 12, INV_PAD = 0.6, MX = 64, MY = 34;
+const COLORS = { liner: '#D3E2E8', select: '#2F6FED', guide: '#E0287D', ink: '#1B2127' };
+const PROFILES = {
+  D11:   { key: 'D11',   name: 'D11 (203 dpi)',   head: 96,  dpmm: 8,  dens: [1, 3, 2], task: 'D11_V1' },
+  D110:  { key: 'D110',  name: 'D110 (203 dpi)',  head: 96,  dpmm: 8,  dens: [1, 3, 2], task: 'D110' },
+  D11_H: { key: 'D11_H', name: 'D11_H (300 dpi)', head: 144, dpmm: 12, dens: [1, 5, 3], task: 'B1' }
+};
+const MODEL_IDS = { 512: 'D11', 528: 'D11_H', 2304: 'D110', 2305: 'D110' };
+const TASKS = ['D11_V1', 'D110', 'B1'];
+const PRESETS = [[22,12],[30,12],[40,12],[50,12],[22,14],[30,14],[40,14],[50,14],[75,14],[30,15],[40,15],[50,15]];
+const CABLE_PRESETS = [{ len: 109, wid: 12.5, tail: 35 }];
+const FONTS = [
+  ['Arial', 'Arial, "Noto Sans Hebrew", "DejaVu Sans", sans-serif'], ['Tahoma', 'Tahoma, Arial, sans-serif'],
+  ['Segoe UI', '"Segoe UI", Arial, sans-serif'], ['David', 'David, "David Libre", "Noto Serif Hebrew", serif'],
+  ['Miriam', 'Miriam, "Miriam Libre", Arial, sans-serif'], ['Narkisim', 'Narkisim, Arial, sans-serif'],
+  ['FrankRuehl', 'FrankRuehl, "Frank Ruhl Libre", serif'], ['Times New Roman', '"Times New Roman", serif'],
+  ['Courier New', '"Courier New", "DejaVu Sans Mono", monospace'], ['Impact', 'Impact, "Arial Black", Arial, sans-serif']
+];
+const FONT_CSS = Object.fromEntries(FONTS);
+const customFonts = [], localFonts = [];
+const fontCss = (n) => FONT_CSS[n] || `"${String(n).replace(/"/g, '')}", Arial, sans-serif`;
+const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const EN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DATE_FMTS = ['DD/MM/YYYY', 'DD.MM.YYYY', 'DD/MM/YY', 'DD.MM.YY', 'YYYY-MM-DD', 'MM/DD/YYYY', 'heLong', 'enLong'];
+
+const TYPE_DEFAULTS = {
+  text:    { text: '', font: 'Arial', size: 16, bold: true, italic: false, underline: false, invert: false, vertical: false, align: 'center', dir: 'auto', lineHeight: 1.1, spacing: 0, autoFit: false },
+  qr:      { w: 11, data: 'https://example.com', ecc: 'M', qrType: 'text', qf: { ssid: '', pass: '', sec: 'WPA', hidden: false, tel: '', msg: '', to: '', subj: '', name: '', email: '' } },
+  barcode: { w: 30, h: 9, data: '123456789012', format: 'code128', showText: true, textSize: 6 },
+  image:   { w: 12, h: 10, src: '', dither: 'fs', brightness: 0, contrast: 0, invert: false, keepAspect: true },
+  shape:   { w: 14, h: 8, shape: 'rect', fill: false, stroke: 0.5, radius: 1.5, dashed: false },
+  icon:    { w: 9, icon: 'star' },
+  table:   { w: 26, h: 10, data: 'פריט|כמות\nברגים|20', font: 'Arial', size: 7, stroke: 0.3, bold: true, dir: 'auto' }
+};
+const LIMITS = { size: [3, 300], lineHeight: [0.6, 3], spacing: [-1, 5], w: [1, 200], h: [0.3, 60], stroke: [0.1, 5], radius: [0, 20], textSize: [3, 20],
+                 brightness: [-100, 100], contrast: [-100, 100], rotation: [-360, 360], x: [-200, 400], y: [-200, 400] };
+
+/* ------------------------------ state ------------------------------ */
+let nextId = 1;
+const state = {
+  label: { len: 30, wid: 14, orientation: 'h', border: 'none', cable: false, tail: 35, tailSide: 'right', split: 2, mirror: 'copy' },
+  elements: [], selectedId: null, assets: {},
+  vars: { dateFmt: 'DD/MM/YYYY', timeFmt: 'HH:mm', nStart: 1, nStep: 1, nPad: 0, nCount: 10 },
+  data: { headers: [], rows: [], name: '' },
+  print: { copies: 1, density: 2, labelType: 1, threshold: 140, offY: 0, offX: 0, mirror: false, invertAll: false },
+  printer: { model: 'auto', task: 'auto', showAll: false }
+};
+const view = { zoom: 10, auto: true, mono: false, guides: null, batch: 0, ox: 0, oy: 0, tab: 'el' };
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const r2 = (v) => Math.round(v * 100) / 100;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const hex = (n) => n.toString(16).padStart(2, '0');
+const u16 = (n) => [(n >> 8) & 0xff, n & 0xff];
+const selected = () => state.elements.find(e => e.id === state.selectedId) || null;
+const deepCopy = (o) => JSON.parse(JSON.stringify(o));
+
+function normalizeEl(e) {
+  const type = TYPE_DEFAULTS[e.type] ? e.type : 'text';
+  const o = Object.assign({ id: 0, type, x: 10, y: 6, rotation: 0, locked: false }, deepCopy(TYPE_DEFAULTS[type]), e, { type });
+  if (type === 'qr') o.qf = Object.assign(deepCopy(TYPE_DEFAULTS.qr.qf), e.qf || {});
+  for (const k in LIMITS) if (k in o && typeof TYPE_DEFAULTS[type][k] !== 'string') { const v = +o[k]; o[k] = clamp(isFinite(v) ? v : (TYPE_DEFAULTS[type][k] ?? 0), LIMITS[k][0], LIMITS[k][1]); }
+  for (const k of ['text', 'data']) if (k in o) o[k] = String(o[k] ?? '');
+  o.locked = !!o.locked;
+  if (!o.id) o.id = nextId++;
+  nextId = Math.max(nextId, o.id + 1);
+  return o;
+}
+function makeEl(type, props = {}) { return normalizeEl(Object.assign({ type, id: nextId++ }, props)); }
+
+/* ------------------------------ geometry ------------------------------ */
+function activeProfile() {
+  const sel = state.printer.model;
+  return PROFILES[sel === 'auto' ? (printer.info.profile || 'D11') : sel] || PROFILES.D11;
+}
+function activeTask() { return state.printer.task === 'auto' ? activeProfile().task : state.printer.task; }
+function partLen() { const lb = state.label; return Math.max(5, (lb.len - lb.tail) / (lb.split || 1)); }
+function dims() {
+  const lb = state.label;
+  if (lb.cable) return { dw: partLen(), dh: lb.wid };
+  return lb.orientation === 'h' ? { dw: lb.len, dh: lb.wid } : { dw: lb.wid, dh: lb.len };
+}
+function printBand() { const top = (state.label.wid - HEAD_MM) / 2 + (+state.print.offY || 0); return { top, bottom: top + HEAD_MM }; }
+function printableRect() {
+  const { dw, dh } = dims(), b = printBand(), lb = state.label;
+  if (lb.cable || lb.orientation === 'h') return { x0: 0, x1: dw, y0: Math.max(0, b.top), y1: Math.min(dh, b.bottom) };
+  return { x0: Math.max(0, lb.wid - b.bottom), x1: Math.min(dw, lb.wid - b.top), y0: 0, y1: dh };
+}
+
+/* ------------------------------ variables ------------------------------ */
+const pad2 = (n) => String(n).padStart(2, '0');
+function fmtDate(d) {
+  const D = d.getDate(), M = d.getMonth(), Y = d.getFullYear();
+  switch (state.vars.dateFmt) {
+    case 'DD.MM.YYYY': return `${pad2(D)}.${pad2(M + 1)}.${Y}`;
+    case 'DD/MM/YY': return `${pad2(D)}/${pad2(M + 1)}/${String(Y).slice(2)}`;
+    case 'DD.MM.YY': return `${pad2(D)}.${pad2(M + 1)}.${String(Y).slice(2)}`;
+    case 'YYYY-MM-DD': return `${Y}-${pad2(M + 1)}-${pad2(D)}`;
+    case 'MM/DD/YYYY': return `${pad2(M + 1)}/${pad2(D)}/${Y}`;
+    case 'heLong': return `${D} ב${HE_MONTHS[M]} ${Y}`;
+    case 'enLong': return `${D} ${EN_MONTHS[M]} ${Y}`;
+    default: return `${pad2(D)}/${pad2(M + 1)}/${Y}`;
+  }
+}
+function fmtTime(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + (state.vars.timeFmt === 'HH:mm:ss' ? ':' + pad2(d.getSeconds()) : ''); }
+function fmtN(n) { const s = String(Math.abs(n)).padStart(state.vars.nPad || 0, '0'); return (n < 0 ? '-' : '') + s; }
+const TOKEN_RE = /\{([^{}\n]{1,40})\}/g;
+function resolveVars(str, v) {
+  if (!str || str.indexOf('{') < 0) return str;
+  return str.replace(TOKEN_RE, (m, key) => {
+    const k = key.trim();
+    const dm = k.match(/^(date|תאריך)\s*([+-])\s*(\d{1,4})$/i) || k.match(/^(date|תאריך)$/i);
+    if (dm) { const d = new Date(v.now); if (dm[2]) d.setDate(d.getDate() + (dm[2] === '-' ? -1 : 1) * +dm[3]); return fmtDate(d); }
+    if (/^(time|שעה)$/i.test(k)) return fmtTime(v.now);
+    if (/^(n|מספר)$/i.test(k)) return fmtN(v.n);
+    if (v.row && Object.prototype.hasOwnProperty.call(v.row, k)) return String(v.row[k] ?? '');
+    return m;
+  });
+}
+function elStrings(el) {
+  const out = [];
+  if (el.type === 'text') out.push(el.text);
+  if (el.type === 'barcode' || el.type === 'table') out.push(el.data);
+  if (el.type === 'qr') out.push(qrRaw(el));
+  return out;
+}
+function designTokens() {
+  const set = new Set();
+  for (const el of state.elements) for (const s of elStrings(el)) for (const m of s.matchAll(TOKEN_RE)) set.add(m[1].trim());
+  return set;
+}
+function usesData() { if (!state.data.rows.length) return false; const tk = designTokens(); return state.data.headers.some(h => tk.has(h)); }
+function usesCounter() { const tk = designTokens(); return tk.has('n') || tk.has('N') || tk.has('מספר'); }
+function batchCount() { if (usesData()) return state.data.rows.length; if (usesCounter()) return clamp(state.vars.nCount | 0, 1, 999); return 1; }
+function varsFor(i) {
+  const v = state.vars, rows = state.data.rows;
+  return { now: new Date(), n: (+v.nStart || 0) + i * (+v.nStep || 0), row: usesData() ? rows[Math.min(i, rows.length - 1)] : null };
+}
+function rowCopies(i) {
+  const row = varsFor(i).row;
+  if (row) for (const k of ['$times', 'כמות', 'copies', 'Copies', 'עותקים']) if (row[k] !== undefined && String(row[k]).trim() !== '') { const n = parseInt(row[k], 10); if (n > 0) return clamp(n, 1, 99); }
+  return clamp(state.print.copies | 0 || 1, 1, 99);
+}
+function editorRC() { return { print: false, dp: activeProfile().dpmm, vars: varsFor(clamp(view.batch, 0, batchCount() - 1)) }; }
+
+/* ------------------------------ QR / barcode helpers ------------------------------ */
+const qrEsc = (s) => String(s || '').replace(/([\\;,:"])/g, '\\$1');
+function qrRaw(el) {
+  const f = el.qf || {};
+  switch (el.qrType) {
+    case 'wifi': return `WIFI:T:${f.sec || 'WPA'};S:${qrEsc(f.ssid)};${f.sec === 'nopass' ? '' : 'P:' + qrEsc(f.pass) + ';'}${f.hidden ? 'H:true;' : ''};`;
+    case 'phone': return 'tel:' + (f.tel || '').replace(/\s/g, '');
+    case 'sms': return `SMSTO:${(f.tel || '').replace(/\s/g, '')}:${f.msg || ''}`;
+    case 'email': return 'mailto:' + (f.to || '') + (f.subj ? '?subject=' + encodeURIComponent(f.subj) : '');
+    case 'contact': return `MECARD:N:${qrEsc(f.name)};${f.tel ? 'TEL:' + qrEsc(f.tel) + ';' : ''}${f.email ? 'EMAIL:' + qrEsc(f.email) + ';' : ''};`;
+    default: return el.data;
+  }
+}
+const qrMemo = new Map(), bcMemo = new Map();
+function memo(map, key, fn) {
+  if (map.has(key)) return map.get(key);
+  let v; try { v = fn(); } catch (e) { v = { err: e.message }; }
+  if (map.size > 300) map.clear();
+  map.set(key, v); return v;
+}
+function qrGeom(el, rc) {
+  const data = resolveVars(qrRaw(el), rc.vars);
+  const q = memo(qrMemo, el.ecc + '|' + data, () => QR.encode(data || ' ', el.ecc));
+  if (q.err) return { err: t('qrErr'), sizeMM: el.w };
+  const quiet = 1, total = q.size + 2 * quiet, m = Math.max(1, Math.floor(el.w * rc.dp / total));
+  return { q, quiet, m, total, sizeMM: m * total / rc.dp };
+}
+function bcGeom(el, rc) {
+  const data = resolveVars(el.data, rc.vars);
+  const b = memo(bcMemo, el.format + '|' + data, () => BARCODE.encode(el.format, data));
+  if (b.err) return { err: b.err, wMM: el.w };
+  const total = b.bits.length, m = Math.max(1, Math.floor(el.w * rc.dp / total));
+  return { b, m, total, wMM: m * total / rc.dp };
+}
+
+/* ------------------------------ text layout ------------------------------ */
+const mctx = document.createElement('canvas').getContext('2d');
+const fontStr = (el, px) => (el.italic ? 'italic ' : '') + (el.bold ? 'bold ' : '') + px.toFixed(3) + 'px ' + fontCss(el.font);
+const RTL_RE = /[֐-׿؀-ۿיִ-﷿ﹰ-﻿]/;
+const LTR_RE = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/;
+function strDir(s, pref = 'auto') {
+  if (pref !== 'auto') return pref;
+  for (const ch of s) { if (RTL_RE.test(ch)) return 'rtl'; if (LTR_RE.test(ch)) return 'ltr'; }
+  return 'ltr';
+}
+function textLayout(el, s, rc) {
+  const str = resolveVars(el.text, rc.vars);
+  const px = el.size * PT_MM * s;
+  mctx.font = fontStr(el, px); mctx.letterSpacing = (el.spacing * s) + 'px';
+  const lineH = px * el.lineHeight, lines = str.split('\n');
+  let L;
+  if (el.vertical) {
+    const cols = lines.map(l => [...l]);
+    const colW = cols.map(ch => Math.max(px * 0.55, ...ch.map(c => mctx.measureText(c).width)));
+    const gap = px * 0.3, h = Math.max(1, ...cols.map(c => c.length)) * lineH;
+    L = { vertical: true, str, px, cols, colW, gap, lineH, w: colW.reduce((a, b) => a + b, 0) + gap * (cols.length - 1), h };
+  } else {
+    const widths = lines.map(l => mctx.measureText(l).width);
+    L = { str, px, lines, widths, lineH, w: Math.max(px * 0.3, ...widths), h: Math.max(1, lines.length) * lineH };
+  }
+  mctx.letterSpacing = '0px';
+  return L;
+}
+/* Element box (mm, unrotated). */
+function boxMM(el, rc = editorRC()) {
+  switch (el.type) {
+    case 'text': { const L = textLayout(el, 10, rc), p = el.invert ? INV_PAD : 0; return { w: L.w / 10 + 2 * p, h: L.h / 10 + 2 * p }; }
+    case 'qr': { const g = qrGeom(el, rc); return { w: g.sizeMM, h: g.sizeMM }; }
+    case 'barcode': { const g = bcGeom(el, rc); return { w: g.wMM, h: el.h }; }
+    case 'icon': return { w: el.w, h: el.w };
+    case 'shape': return el.shape === 'line' ? { w: el.w, h: Math.max(el.stroke, 0.8) } : { w: el.w, h: el.h };
+    default: return { w: el.w, h: el.h };
+  }
+}
+function rotBox(el, rc) {
+  const b = boxMM(el, rc), r = el.rotation * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+  return { w: b.w * c + b.h * s, h: b.w * s + b.h * c };
+}
+
+/* ------------------------------ images ------------------------------ */
+const IMGS = new Map();          // asset key -> HTMLImageElement
+const ditherMemo = new Map();
+function loadAsset(key) {
+  if (!key || IMGS.has(key) || !state.assets[key]) return;
+  const img = new Image();
+  img.onload = () => { ditherMemo.clear(); scheduleRender(); };
+  img.src = state.assets[key];
+  IMGS.set(key, img);
+}
+function ditherBitmap(el, img, w, h) {
+  const key = [el.src, w, h, el.dither, el.brightness, el.contrast, el.invert].join('|');
+  if (ditherMemo.has(key)) return ditherMemo.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  const im = g.getImageData(0, 0, w, h), d = im.data, L = new Float32Array(w * h);
+  const ct = el.contrast * 2.55, cf = (259 * (ct + 255)) / (255 * (259 - ct));
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    let l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    l = cf * (l - 128) + 128 + el.brightness * 2.55;
+    L[p] = el.invert ? 255 - l : l;
+  }
+  const out = new Uint8Array(w * h);
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const spread = (x, y, e, wgt) => { if (x >= 0 && x < w && y < h) L[y * w + x] += e * wgt; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, v = L[p];
+    if (el.dither === 'bayer') { out[p] = v < (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) * 16 ? 1 : 0; continue; }
+    const black = v < 128; out[p] = black ? 1 : 0;
+    if (el.dither === 'threshold') continue;
+    const err = v - (black ? 0 : 255);
+    if (el.dither === 'atkinson') { const e = err / 8; spread(x + 1, y, e, 1); spread(x + 2, y, e, 1); spread(x - 1, y + 1, e, 1); spread(x, y + 1, e, 1); spread(x + 1, y + 1, e, 1); spread(x, y + 2, e, 1); }
+    else { spread(x + 1, y, err, 7 / 16); spread(x - 1, y + 1, err, 3 / 16); spread(x, y + 1, err, 5 / 16); spread(x + 1, y + 1, err, 1 / 16); }
+  }
+  for (let p = 0, i = 0; p < out.length; p++, i += 4) { d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = out[p] ? 255 : 0; }
+  g.clearRect(0, 0, w, h); g.putImageData(im, 0, 0);
+  if (ditherMemo.size > 60) ditherMemo.clear();
+  ditherMemo.set(key, c);
+  return c;
+}
+
+/* ------------------------------ drawing ------------------------------ */
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawPlaceholder(ctx, w, h) {
+  ctx.save(); ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1, Math.min(w, h) * 0.04); ctx.setLineDash([4, 3]);
+  ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.moveTo(w / 2, -h / 2); ctx.lineTo(-w / 2, h / 2); ctx.stroke(); ctx.restore();
+}
+const DRAW = {
+  text(ctx, el, s, rc) {
+    const L = textLayout(el, s, rc);
+    if (el.invert) { const p = INV_PAD * s; ctx.fillStyle = '#000'; ctx.fillRect(-L.w / 2 - p, -L.h / 2 - p, L.w + 2 * p, L.h + 2 * p); }
+    ctx.fillStyle = el.invert ? '#fff' : '#000';
+    ctx.font = fontStr(el, L.px); ctx.letterSpacing = (el.spacing * s) + 'px'; ctx.textBaseline = 'middle';
+    if (L.vertical) {
+      ctx.textAlign = 'center';
+      const rtl = strDir(L.str, el.dir) === 'rtl';
+      let x = rtl ? L.w / 2 : -L.w / 2;
+      L.cols.forEach((chars, ci) => {
+        const cw = L.colW[ci], cx = rtl ? x - cw / 2 : x + cw / 2;
+        chars.forEach((ch, i) => { ctx.direction = strDir(ch); ctx.fillText(ch, cx, -L.h / 2 + L.lineH * (i + 0.5)); });
+        x = rtl ? x - cw - L.gap : x + cw + L.gap;
+      });
+    } else {
+      ctx.textAlign = el.align;
+      const ax = el.align === 'left' ? -L.w / 2 : el.align === 'right' ? L.w / 2 : 0;
+      L.lines.forEach((line, i) => {
+        const y = -L.h / 2 + L.lineH * (i + 0.5);
+        const strong = RTL_RE.test(line) || LTR_RE.test(line);
+        ctx.direction = el.dir !== 'auto' ? el.dir : strong ? strDir(line) : strDir(L.str);
+        ctx.fillText(line, ax, y);
+        if (el.underline && line.trim()) {
+          const wl = L.widths[i], x0 = el.align === 'left' ? ax : el.align === 'right' ? ax - wl : ax - wl / 2;
+          ctx.fillRect(x0, y + L.px * 0.42, wl, Math.max(1, L.px * 0.07));
+        }
+      });
+    }
+    ctx.letterSpacing = '0px';
+  },
+  qr(ctx, el, s, rc) {
+    const g = qrGeom(el, rc);
+    if (g.err) return drawPlaceholder(ctx, el.w * s, el.w * s);
+    const mm = g.m / rc.dp * s, off = -g.sizeMM * s / 2 + g.quiet * mm, n = g.q.size;
+    ctx.fillStyle = '#000'; ctx.beginPath();
+    for (let y = 0; y < n; y++) {
+      const row = g.q.modules[y];
+      for (let x = 0; x < n;) { if (!row[x]) { x++; continue; } let e = x; while (e < n && row[e]) e++; ctx.rect(off + x * mm, off + y * mm, (e - x) * mm, mm); x = e; }
+    }
+    ctx.fill();
+  },
+  barcode(ctx, el, s, rc) {
+    const g = bcGeom(el, rc), hpx = el.h * s;
+    if (g.err) return drawPlaceholder(ctx, el.w * s, hpx);
+    const mw = g.m / rc.dp * s, x0 = -g.total * mw / 2, tpx = el.textSize * PT_MM * s;
+    const barH = el.showText ? Math.max(hpx * 0.4, hpx - tpx * 1.15) : hpx;
+    ctx.fillStyle = '#000'; ctx.beginPath();
+    const bits = g.b.bits;
+    for (let i = 0; i < bits.length;) { if (!bits[i]) { i++; continue; } let e = i; while (e < bits.length && bits[e]) e++; ctx.rect(x0 + i * mw, -hpx / 2, (e - i) * mw, barH); i = e; }
+    ctx.fill();
+    if (el.showText) {
+      ctx.font = `${tpx.toFixed(2)}px Arial, "DejaVu Sans", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.direction = 'ltr';
+      ctx.fillText(g.b.text, 0, hpx / 2 + tpx * 0.08);
+    }
+  },
+  image(ctx, el, s, rc) {
+    const img = IMGS.get(el.src);
+    if (!img || !img.complete || !img.naturalWidth) return drawPlaceholder(ctx, el.w * s, el.h * s);
+    const bmp = ditherBitmap(el, img, Math.max(1, Math.round(el.w * rc.dp)), Math.max(1, Math.round(el.h * rc.dp)));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bmp, -el.w * s / 2, -el.h * s / 2, el.w * s, el.h * s);
+  },
+  shape(ctx, el, s) {
+    const w = el.w * s, h = el.h * s, sw = Math.max(1, el.stroke * s);
+    ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineWidth = sw;
+    if (el.dashed) ctx.setLineDash([sw * 3, sw * 2]);
+    if (el.shape === 'line') { ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke(); return; }
+    const fill = el.fill && !el.dashed;
+    if (el.shape === 'ellipse') { ctx.beginPath(); ctx.ellipse(0, 0, Math.max(0.5, w / 2 - (fill ? 0 : sw / 2)), Math.max(0.5, h / 2 - (fill ? 0 : sw / 2)), 0, 0, Math.PI * 2); }
+    else if (fill) roundRectPath(ctx, -w / 2, -h / 2, w, h, el.shape === 'round' ? el.radius * s : 0);
+    else roundRectPath(ctx, -w / 2 + sw / 2, -h / 2 + sw / 2, w - sw, h - sw, el.shape === 'round' ? Math.max(0, el.radius * s - sw / 2) : 0);
+    fill ? ctx.fill() : ctx.stroke();
+  },
+  icon(ctx, el, s) {
+    const w = el.w * s, fn = ICONS[el.icon] || ICONS.star;
+    ctx.translate(-w / 2, -w / 2); ctx.scale(w / 24, w / 24);
+    ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    fn(ctx);
+  },
+  table(ctx, el, s, rc) {
+    const str = resolveVars(el.data, rc.vars), rows = str.split('\n').map(r => r.split('|'));
+    const nr = Math.max(1, rows.length), nc = Math.max(1, ...rows.map(r => r.length));
+    const w = el.w * s, h = el.h * s, sw = Math.max(1, el.stroke * s), cw = w / nc, ch = h / nr;
+    const rtl = strDir(str, el.dir) === 'rtl';
+    ctx.strokeStyle = ctx.fillStyle = '#000'; ctx.lineWidth = sw;
+    ctx.strokeRect(-w / 2 + sw / 2, -h / 2 + sw / 2, w - sw, h - sw);
+    ctx.beginPath();
+    for (let c = 1; c < nc; c++) { ctx.moveTo(-w / 2 + c * cw, -h / 2); ctx.lineTo(-w / 2 + c * cw, h / 2); }
+    for (let r = 1; r < nr; r++) { ctx.moveTo(-w / 2, -h / 2 + r * ch); ctx.lineTo(w / 2, -h / 2 + r * ch); }
+    ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    rows.forEach((row, r) => row.forEach((cell, c) => {
+      const vc = rtl ? nc - 1 - c : c;
+      ctx.font = fontStr({ font: el.font, bold: el.bold && r === 0 }, el.size * PT_MM * s);
+      ctx.direction = strDir(cell);
+      ctx.save(); ctx.beginPath(); ctx.rect(-w / 2 + vc * cw + sw, -h / 2 + r * ch, cw - 2 * sw, ch); ctx.clip();
+      ctx.fillText(cell.trim(), -w / 2 + (vc + 0.5) * cw, -h / 2 + (r + 0.5) * ch);
+      ctx.restore();
+    }));
+  }
+};
+function drawEl(ctx, el, s, rc) {
+  const rot = ((el.rotation % 360) + 360) % 360;
+  let cx = el.x * s, cy = el.y * s;
+  if (rc.print && rot % 90 === 0 && el.type !== 'text') {      // align bitmap-like elements to the dot grid
+    const b = boxMM(el, rc), sw = rot === 90 || rot === 270, W = (sw ? b.h : b.w) * s, H = (sw ? b.w : b.h) * s;
+    cx = Math.round(cx - W / 2) + W / 2; cy = Math.round(cy - H / 2) + H / 2;
+  }
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot * Math.PI / 180);
+  DRAW[el.type](ctx, el, s, rc);
+  ctx.restore();
+}
+function drawBorder(ctx, s) {
+  const st = state.label.border; if (st === 'none') return;
+  const pr = printableRect(), lw = Math.max(1, (st === 'thick' ? 0.6 : 0.3) * s), ins = 0.5 * s + lw / 2;
+  const x = pr.x0 * s + ins, y = pr.y0 * s + ins, w = (pr.x1 - pr.x0) * s - 2 * ins, h = (pr.y1 - pr.y0) * s - 2 * ins;
+  ctx.save(); ctx.strokeStyle = '#000'; ctx.lineWidth = lw;
+  if (st === 'dashed') ctx.setLineDash([lw * 3, lw * 2]);
+  roundRectPath(ctx, x, y, w, h, st === 'rounded' ? 1.6 * s : 0); ctx.stroke();
+  if (st === 'double') { const g = lw * 2.5; roundRectPath(ctx, x + g, y + g, w - 2 * g, h - 2 * g, 0); ctx.stroke(); }
+  ctx.restore();
+}
+function drawDesign(ctx, s, rc) {
+  const { dw, dh } = dims();
+  ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, dw * s, dh * s);
+  drawBorder(ctx, s);
+  for (const el of state.elements) drawEl(ctx, el, s, rc);
+  ctx.restore();
+}
+function toMono(canvas, th) {
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const im = g.getImageData(0, 0, canvas.width, canvas.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3] / 255, l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * a + 255 * (1 - a), v = l < th ? 0 : 255;
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+function renderMono(rc) {
+  const s = rc.dp, { dw, dh } = dims(), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(dw * s)); c.height = Math.max(1, Math.round(dh * s));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  drawDesign(g, s, Object.assign({}, rc, { print: true })); toMono(c, state.print.threshold);
+  const pr = printableRect(); g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, pr.y0 * s); g.fillRect(0, pr.y1 * s, c.width, c.height);
+  g.fillRect(0, 0, pr.x0 * s, c.height); g.fillRect(pr.x1 * s, 0, c.width, c.height);
+  if (state.print.invertAll) { const im = g.getImageData(0, 0, c.width, c.height); for (let i = 0; i < im.data.length; i += 4) { const v = 255 - im.data[i]; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; } g.putImageData(im, 0, 0); }
+  return c;
+}
+/* Exactly what is sent: width = label length (rows), height = print head (cols). */
+function buildPrintCanvas(prof, rc) {
+  const lb = state.label, s = prof.dpmm, rows = Math.max(8, Math.round(lb.len * s)), cols = prof.head;
+  const c = document.createElement('canvas'); c.width = rows; c.height = cols;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, rows, cols);
+  g.save();
+  if (state.print.mirror) { g.translate(rows, 0); g.scale(-1, 1); }
+  g.translate(Math.round((+state.print.offX || 0) * s), -Math.round(printBand().top * s));
+  if (lb.cable) {
+    const part = partLen(), start = lb.tailSide === 'left' ? lb.tail : 0;
+    for (let p = 0; p < lb.split; p++) {
+      g.save(); g.translate(Math.round((start + p * part) * s), 0);
+      if (p === 1 && lb.mirror === 'flip') { g.translate(Math.round(part * s), Math.round(lb.wid * s)); g.rotate(Math.PI); }
+      g.beginPath(); g.rect(0, 0, part * s, lb.wid * s); g.clip();
+      drawDesign(g, s, rc); g.restore();
+    }
+  } else {
+    if (lb.orientation === 'v') { g.translate(0, Math.round(lb.wid * s)); g.rotate(-Math.PI / 2); }
+    const { dw, dh } = dims(); g.beginPath(); g.rect(0, 0, dw * s, dh * s); g.clip();
+    drawDesign(g, s, rc);
+  }
+  g.restore();
+  toMono(c, state.print.threshold);
+  if (state.print.invertAll) {
+    const im = g.getImageData(0, 0, rows, cols), d = im.data, b = printBand();
+    const y0 = Math.max(0, Math.round(-b.top * s)), y1 = Math.min(cols, Math.round((lb.wid - b.top) * s));
+    for (let y = y0; y < y1; y++) for (let x = 0; x < rows; x++) { const i = (y * rows + x) * 4, v = 255 - d[i]; d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(im, 0, 0);
+  }
+  return c;
+}
+
+/* ------------------------------ image -> printer packets ------------------------------ */
+function buildPacket(cmd, data) {
+  let cs = cmd ^ data.length; for (const b of data) cs ^= b;
+  const out = [0x55, 0x55, cmd, data.length, ...data, cs & 0xff, 0xaa, 0xaa];
+  if (cmd === 0xc1) out.unshift(0x03);
+  return new Uint8Array(out);
+}
+function pixelCounts(bytes, head) {
+  const chunk = Math.floor(head / 8 / 3); let total = 0; const parts = [0, 0, 0]; const split = bytes.length <= chunk * 3;
+  bytes.forEach((v, i) => { let n = 0; for (let b = 0; b < 8; b++) if (v & (1 << b)) n++; total += n; if (split) parts[Math.min(2, Math.floor(i / chunk))] += n; });
+  return split ? parts.map(p => Math.min(255, p)) : [0, total & 0xff, (total >> 8) & 0xff];
+}
+function encodeImage(canvas, head) {
+  const W = canvas.width, H = canvas.height, bpr = H / 8;
+  const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, rows = [];
+  for (let r = 0; r < W; r++) {
+    const b = new Uint8Array(bpr); let black = 0;
+    for (let col = 0; col < H; col++) { const i = ((H - 1 - col) * W + r) * 4; if (d[i] < 128) { b[col >> 3] |= 0x80 >> (col & 7); black++; } }
+    rows.push({ b, black });
+  }
+  const same = (a, c) => { for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) return false; return true; };
+  const pkts = [];
+  for (let r = 0; r < W;) {
+    let rep = 1; while (r + rep < W && rep < 255 && same(rows[r + rep].b, rows[r].b)) rep++;
+    if (rows[r].black === 0) pkts.push(buildPacket(0x84, [...u16(r), rep]));
+    else pkts.push(buildPacket(0x85, [...u16(r), ...pixelCounts(rows[r].b, head), rep, ...rows[r].b]));
+    r += rep;
+  }
+  return { pkts, rows: W, cols: H };
+}
+
+/* ------------------------------ Bluetooth printer ------------------------------ */
+const SERVICE_UUID = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', CHAR_UUID = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
+class NiimbotPrinter {
+  constructor() { this.device = null; this.char = null; this.connected = false; this.printing = false; this.rx = new Uint8Array(0); this.waiters = []; this.listeners = new Set(); this.wq = Promise.resolve(); this.hb = null; this.info = {}; this.onstate = () => {}; }
+  async connect(showAll) {
+    if (!navigator.bluetooth) throw new Error(t('errNoBt'));
+    const opts = showAll ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
+      : { filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'D11' }, { namePrefix: 'D101' }], optionalServices: [SERVICE_UUID] };
+    const dev = await navigator.bluetooth.requestDevice(opts);
+    this.device = dev; dev.addEventListener('gattserverdisconnected', () => this._disconnected());
+    const server = await dev.gatt.connect();
+    let ch = null;
+    try {
+      const svc = await server.getPrimaryService(SERVICE_UUID);
+      try { ch = await svc.getCharacteristic(CHAR_UUID); } catch { ch = (await svc.getCharacteristics()).find(c => c.properties.notify && c.properties.writeWithoutResponse) || null; }
+    } catch {
+      for (const svc of await server.getPrimaryServices()) { const f = (await svc.getCharacteristics()).find(c => c.properties.notify && c.properties.writeWithoutResponse); if (f) { ch = f; break; } }
+    }
+    if (!ch) { try { server.disconnect(); } catch {} throw new Error(t('errNoChar')); }
+    this.char = ch;
+    ch.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; this._onData(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))); });
+    await ch.startNotifications();
+    this.connected = true; this.rx = new Uint8Array(0); this.onstate();
+    const c = await this.request(0xc1, [1], [0xc2], 1500).catch(() => null);
+    this.info.connectResult = c ? c.data[0] : undefined;
+    const m = await this.request(0x40, [8], [0x48], 1500).catch(() => null);
+    if (m && m.cmd === 0x48 && m.data.length >= 2) this.info.modelId = (m.data[0] << 8) | m.data[1];
+    this.info.profile = MODEL_IDS[this.info.modelId] || null;
+    logLine('i', `model id: ${this.info.modelId ?? '?'} → ${this.info.profile ?? 'unknown (using D11)'}; connect result: ${this.info.connectResult ?? '?'}`);
+    this._startHeartbeat(); this.onstate();
+  }
+  async disconnect() { this._stopHeartbeat(); try { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); } catch {} this._disconnected(); }
+  _disconnected() {
+    if (!this.connected && !this.char) return;
+    this.connected = false; this.char = null; this._stopHeartbeat();
+    for (const w of this.waiters) { clearTimeout(w.timer); w.reject(new Error(t('errDisconnected'))); }
+    this.waiters = []; logLine('i', 'disconnected'); this.onstate();
+  }
+  _startHeartbeat() { this._stopHeartbeat(); this.hb = setInterval(() => { if (!this.connected || this.printing || this.waiters.length) return; this.request(0xdc, [1], [0xdd, 0xde, 0xdf, 0xd9], 1500, true).catch(() => {}); }, 3000); }
+  _stopHeartbeat() { if (this.hb) clearInterval(this.hb); this.hb = null; }
+  write(bytes, quiet) {
+    if (!quiet) logLine('>', Array.from(bytes, hex).join(' '));
+    this.wq = this.wq.catch(() => {}).then(() => { if (!this.char) throw new Error(t('errDisconnected')); return this.char.writeValueWithoutResponse ? this.char.writeValueWithoutResponse(bytes) : this.char.writeValue(bytes); });
+    return this.wq;
+  }
+  request(cmd, data, expect, timeout = 2000, quiet = false) {
+    return new Promise((resolve, reject) => {
+      const w = { expect: [...expect, (cmd + 1) & 0xff, (cmd + 0x10) & 0xff], resolve, reject, quiet };
+      w.timer = setTimeout(() => { this.waiters = this.waiters.filter(x => x !== w); reject(new Error('timeout 0x' + hex(cmd))); }, timeout);
+      this.waiters.push(w);
+      this.write(buildPacket(cmd, data), quiet).catch(e => { clearTimeout(w.timer); this.waiters = this.waiters.filter(x => x !== w); reject(e); });
+    });
+  }
+  _onData(chunk) {
+    const buf = new Uint8Array(this.rx.length + chunk.length); buf.set(this.rx); buf.set(chunk, this.rx.length);
+    let b = buf;
+    for (;;) {
+      let i = -1; for (let k = 0; k + 1 < b.length; k++) if (b[k] === 0x55 && b[k + 1] === 0x55) { i = k; break; }
+      if (i < 0) { b = b.length && b[b.length - 1] === 0x55 ? b.slice(-1) : new Uint8Array(0); break; }
+      if (i > 0) b = b.slice(i);
+      if (b.length < 4) break;
+      const cmd = b[2], len = b[3], total = len + 7;
+      if (b.length < total) break;
+      if (b[total - 2] !== 0xaa || b[total - 1] !== 0xaa) { b = b.slice(1); continue; }
+      const data = b.slice(4, 4 + len); let cs = cmd ^ len; for (const x of data) cs ^= x;
+      const csOk = cs === b[4 + len];
+      b = b.slice(total); this._dispatch({ cmd, data, csOk });
+    }
+    this.rx = b;
+  }
+  _dispatch(pkt) {
+    let idx = this.waiters.findIndex(w => w.expect.includes(pkt.cmd));
+    if (idx < 0 && (pkt.cmd === 0x00 || pkt.cmd === 0xdb) && this.waiters.length) idx = 0;
+    const quiet = idx >= 0 && this.waiters[idx].quiet;
+    if (!quiet) logLine('<', `[${hex(pkt.cmd)}] ` + Array.from(pkt.data, hex).join(' ') + (pkt.csOk ? '' : ' (bad checksum)'));
+    if (idx >= 0) { const w = this.waiters.splice(idx, 1)[0]; clearTimeout(w.timer); w.resolve(pkt); }
+    for (const l of this.listeners) { try { l(pkt); } catch {} }
+  }
+  async print(enc, o, progress) {
+    const errFrom = (p) => { const c = p.data[0] ?? 0; const e = new Error(t('errPrinter', { c, m: c === 1 ? t('pe1') : c === 2 ? t('pe2') : c === 3 ? t('pe3') : '' })); e.printer = true; return e; };
+    const step = async (name, cmd, data, expect, timeout = 2500) => {
+      try { const r = await this.request(cmd, data, expect, timeout); if (r.cmd === 0xdb) throw errFrom(r); return r; }
+      catch (e) { if (e.printer || !this.connected) throw e; logLine('!', `${name}: ${e.message} (continuing)`); return null; }
+    };
+    this.printing = true; this.onstate();
+    try {
+      const { task, copies } = o;
+      await step('SetDensity', 0x21, [o.density], [0x31]);
+      await step('SetLabelType', 0x23, [o.labelType], [0x33]);
+      let r = task === 'B1' ? await step('PrintStart', 0x01, [...u16(copies), 0, 0, 0, 0, 0], [0x02]) : await step('PrintStart', 0x01, [1], [0x02]);
+      if (r && r.cmd === 0x02 && r.data[0] === 0) throw new Error(t('errRefused'));
+      if (task !== 'B1') await step('PrintClear', 0x20, [1], [0x30]);
+      r = await step('PageStart', 0x03, [1], [0x04]);
+      if (r && r.cmd === 0x04 && r.data[0] === 0) throw new Error(t('errRefused'));
+      const ps = task === 'D11_V1' ? u16(enc.rows) : task === 'B1' ? [...u16(enc.rows), ...u16(enc.cols), ...u16(copies)] : [...u16(enc.rows), ...u16(enc.cols)];
+      await step('SetPageSize', 0x13, ps, [0x14]);
+      if (task !== 'B1') await step('PrintQuantity', 0x15, u16(copies), [0x16]);
+      for (let i = 0; i < enc.pkts.length; i++) { await this.write(enc.pkts[i], true); await sleep(10); if (i % 8 === 0) progress('send', (i + 1) / enc.pkts.length); }
+      logLine('>', `… ${enc.pkts.length} image packets (${enc.rows}×${enc.cols})`);
+      progress('send', 1);
+      await step('PageEnd', 0xe3, [1], [0xe4]);
+      await this._waitDone(copies, progress, errFrom);
+      for (let k = 0; k < 30; k++) { const e = await step('PrintEnd', 0xf3, [1], [0xf4]); if (!e || e.cmd !== 0xf4 || e.data[0] !== 0) break; await sleep(300); }
+    } finally { this.printing = false; this.onstate(); }
+  }
+  _waitDone(total, progress, errFrom) {
+    return new Promise((resolve, reject) => {
+      let done = false, polling = false, misses = 0; const start = Date.now(), limit = 15000 + total * 4000;
+      const finish = (err) => { if (done) return; done = true; clearInterval(iv); this.listeners.delete(lis); err ? reject(err) : resolve(); };
+      const lis = (p) => {
+        if (p.cmd === 0xe0 && p.data.length >= 2) { const pg = (p.data[0] << 8) | p.data[1]; progress('print', Math.min(pg, total), total); if (pg >= total) finish(); }
+        else if (p.cmd === 0xdb) finish(errFrom(p));
+      };
+      this.listeners.add(lis);
+      const iv = setInterval(async () => {
+        if (done) return;
+        if (!this.connected) return finish(new Error(t('errDisconnected')));
+        if (Date.now() - start > limit) { logLine('!', 'no completion status received, finishing'); return finish(); }
+        if (polling || misses >= 4) return;
+        polling = true;
+        try {
+          const r = await this.request(0xa3, [1], [0xb3], 1200);
+          if (r.cmd === 0xb3 && r.data.length >= 2) { const pg = (r.data[0] << 8) | r.data[1]; progress('print', Math.min(pg, total), total); if (pg >= total) finish(); }
+          else if (r.cmd === 0xdb) finish(errFrom(r)); else misses++;
+        } catch { misses++; } finally { polling = false; }
+      }, 350);
+    });
+  }
+}
+const printer = new NiimbotPrinter();
+
+/* ------------------------------ log & toast ------------------------------ */
+const logLines = [];
+function logLine(kind, text) {
+  logLines.push(`${new Date().toTimeString().slice(0, 8)} ${kind} ${text}`);
+  if (logLines.length > 400) logLines.shift();
+  const el = $('log'); if (el && el.parentElement.open) { el.textContent = logLines.join('\n'); el.scrollTop = el.scrollHeight; }
+}
+let toastTimer = null;
+function toast(msg, kind = '', opts = {}) {
+  const box = $('toast'); clearTimeout(toastTimer);
+  box.hidden = false; box.className = 'toast' + (kind ? ' ' + kind : '');
+  $('toastMsg').textContent = msg;
+  $('toastProg').hidden = opts.progress == null; if (opts.progress != null) $('toastProg').value = opts.progress;
+  const btn = $('toastBtn'); btn.hidden = !opts.button; if (opts.button) { btn.textContent = opts.button; btn.onclick = opts.onButton; }
+  if (!opts.sticky) toastTimer = setTimeout(() => { box.hidden = true; }, kind === 'err' ? 7000 : 3000);
+}
+
+/* ------------------------------ stage ------------------------------ */
+const stage = $('stage');
+let hatch = null, renderQueued = false, outTimer = null;
+function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); }
+function hatchPattern(ctx) {
+  if (hatch) return hatch;
+  const p = document.createElement('canvas'); p.width = p.height = 8; const c = p.getContext('2d');
+  c.strokeStyle = 'rgba(102,113,124,.5)'; c.lineWidth = 1.1;
+  c.beginPath(); c.moveTo(0, 8); c.lineTo(8, 0); c.moveTo(-2, 2); c.lineTo(2, -2); c.moveTo(6, 10); c.lineTo(10, 6); c.stroke();
+  return (hatch = ctx.createPattern(p, 'repeat'));
+}
+function stageSpan() {
+  const lb = state.label, { dw } = dims();
+  if (!lb.cable) return { w: dw, off: 0 };
+  const parts = dw * lb.split, tailShow = Math.min(lb.tail, 14);
+  return { w: parts + tailShow, off: lb.tailSide === 'left' ? tailShow : 0 };
+}
+function fitZoom() {
+  const { dh } = dims(), dw = stageSpan().w, wrapW = $('stageWrap').clientWidth || 600;
+  const maxH = Math.min(window.innerHeight * 0.5, 440);
+  view.zoom = clamp(Math.min((wrapW - 2 * MX) / dw, (maxH - 2 * MY) / dh), 2, 60);
+}
+function render() {
+  const wrap = $('stageWrap'), { dw, dh } = dims();
+  if (view.auto) fitZoom();
+  const z = view.zoom, dpr = window.devicePixelRatio || 1, lb = state.label;
+  const vroll = !lb.cable && lb.orientation === 'v';
+  const lw = dw * z, lh = dh * z;
+  const span = stageSpan();
+  const W = Math.max((wrap.clientWidth || 600) - 4, Math.ceil(span.w * z + 2 * MX)), H = Math.ceil(lh + 2 * MY);
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  stage.width = Math.round(W * dpr); stage.height = Math.round(H * dpr);
+  const ctx = stage.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const ox = Math.round((W - span.w * z) / 2 + span.off * z), oy = MY; view.ox = ox; view.oy = oy;
+  const rad = Math.min(1.2 * z, 12), pad = Math.max(7, 1.1 * z), gap = 2.5 * z;
+  // backing liner of the roll
+  ctx.fillStyle = COLORS.liner;
+  if (vroll) ctx.fillRect(ox - pad, 0, lw + 2 * pad, H); else ctx.fillRect(0, oy - pad, W, lh + 2 * pad);
+  const rc = editorRC();
+  if (lb.cable) {
+    const part2 = lb.split === 2, tw = lb.tail * z;
+    const tailX = lb.tailSide === 'left' ? ox - tw : ox + lw * (part2 ? 2 : 1);
+    ctx.save(); ctx.shadowColor = 'rgba(27,33,39,.16)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+    roundRectPath(ctx, Math.min(ox, tailX), oy, lw * (part2 ? 2 : 1) + tw, lh, rad); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+    ctx.save(); ctx.fillStyle = hatchPattern(ctx); ctx.globalAlpha = .55; ctx.fillRect(tailX, oy, tw, lh); ctx.restore();
+    if (part2) {
+      ctx.save(); ctx.translate(ox + lw, oy); ctx.beginPath(); ctx.rect(0, 0, lw, lh); ctx.clip(); ctx.globalAlpha = .32;
+      if (lb.mirror === 'flip') { ctx.translate(lw, lh); ctx.rotate(Math.PI); }
+      drawDesign(ctx, z, rc); ctx.restore();
+      ctx.save(); ctx.strokeStyle = '#9aa5af'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(ox + lw + .5, oy); ctx.lineTo(ox + lw + .5, oy + lh); ctx.stroke(); ctx.restore();
+    }
+  } else {
+    ctx.save(); ctx.globalAlpha = .6; ctx.fillStyle = '#fff';
+    if (vroll) { roundRectPath(ctx, ox, oy - gap - lh, lw, lh, rad); ctx.fill(); roundRectPath(ctx, ox, oy + lh + gap, lw, lh, rad); ctx.fill(); }
+    else { roundRectPath(ctx, ox - gap - lw, oy, lw, lh, rad); ctx.fill(); roundRectPath(ctx, ox + lw + gap, oy, lw, lh, rad); ctx.fill(); }
+    ctx.restore();
+    ctx.save(); ctx.shadowColor = 'rgba(27,33,39,.16)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+    roundRectPath(ctx, ox, oy, lw, lh, rad); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  }
+  ctx.save();
+  if (lb.cable) { ctx.beginPath(); ctx.rect(ox, oy, lw, lh); } else roundRectPath(ctx, ox, oy, lw, lh, rad);
+  ctx.clip(); ctx.translate(ox, oy);
+  if (view.mono) { ctx.imageSmoothingEnabled = false; ctx.drawImage(renderMono(rc), 0, 0, lw, lh); }
+  else drawDesign(ctx, z, rc);
+  const pr = printableRect();
+  ctx.fillStyle = hatchPattern(ctx);
+  ctx.fillRect(0, 0, lw, pr.y0 * z); ctx.fillRect(0, pr.y1 * z, lw, lh - pr.y1 * z);
+  ctx.fillRect(0, 0, pr.x0 * z, lh); ctx.fillRect(pr.x1 * z, 0, lw - pr.x1 * z, lh);
+  if (view.guides) {
+    ctx.strokeStyle = COLORS.guide; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    for (const gx of view.guides.v || []) { ctx.beginPath(); ctx.moveTo(gx * z + .5, -MY); ctx.lineTo(gx * z + .5, lh + MY); ctx.stroke(); }
+    for (const gy of view.guides.h || []) { ctx.beginPath(); ctx.moveTo(-MX, gy * z + .5); ctx.lineTo(lw + MX, gy * z + .5); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.fillStyle = '#66717C'; ctx.font = '11px system-ui, Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.direction = 'ltr';
+  ctx.fillText(`${r2(dw)} mm`, ox + lw / 2, oy + lh + MY / 2 + 2);
+  const sel = selected(); if (sel) drawSelection(ctx, sel, rc);
+  $('zoomVal').textContent = Math.round(z / 3.78 * 100) + '%';
+  clearTimeout(outTimer); outTimer = setTimeout(renderOutput, 120);
+}
+function selGeom(el, rc) {
+  const b = boxMM(el, rc), z = view.zoom;
+  return { w: b.w * z + 8, h: b.h * z + 8, cx: view.ox + el.x * z, cy: view.oy + el.y * z, rad: el.rotation * Math.PI / 180 };
+}
+function drawSelection(ctx, el, rc) {
+  const g = selGeom(el, rc);
+  ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.rad);
+  ctx.strokeStyle = el.locked ? '#8a949e' : COLORS.select; ctx.lineWidth = 1.5; ctx.setLineDash(el.locked ? [] : [5, 4]);
+  ctx.strokeRect(-g.w / 2, -g.h / 2, g.w, g.h); ctx.setLineDash([]);
+  if (!el.locked) {
+    ctx.beginPath(); ctx.moveTo(0, -g.h / 2); ctx.lineTo(0, -g.h / 2 - 16); ctx.stroke();
+    for (const [x, y] of [[0, -g.h / 2 - 22], [g.w / 2, g.h / 2]]) { ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function renderOutput() {
+  const prof = activeProfile(), c = buildPrintCanvas(prof, Object.assign(editorRC(), { print: true }));
+  const out = $('outPreview'), avail = Math.max(120, ($('stageWrap').clientWidth || 600) - 260);
+  const k = clamp(Math.floor(avail / c.width), 1, 3);
+  out.width = c.width * k; out.height = c.height * k;
+  const g = out.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, out.width, out.height);
+  $('outInfo').textContent = `\u2066${c.width} × ${c.height}\u2069 ${lang === 'he' ? 'נקודות' : 'dots'}, \u2066${prof.dpmm === 12 ? 300 : 203} dpi\u2069`;
+}
+
+/* ------------------------------ pointer interaction ------------------------------ */
+function evtPoint(e) { const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; return { px, py, x: (px - view.ox) / view.zoom, y: (py - view.oy) / view.zoom }; }
+function handleAt(el, p, rc) {
+  if (el.locked) return null;
+  const g = selGeom(el, rc), c = Math.cos(g.rad), s = Math.sin(g.rad);
+  const at = (lx, ly) => Math.hypot(p.px - (g.cx + lx * c - ly * s), p.py - (g.cy + lx * s + ly * c)) <= 12;
+  if (at(g.w / 2, g.h / 2)) return 'resize';
+  if (at(0, -g.h / 2 - 22)) return 'rotate';
+  return null;
+}
+function hitTest(p, rc) {
+  for (let i = state.elements.length - 1; i >= 0; i--) {
+    const el = state.elements[i], b = boxMM(el, rc), a = -el.rotation * Math.PI / 180, dx = p.x - el.x, dy = p.y - el.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a), pad = 5 / view.zoom;
+    if (Math.abs(lx) <= b.w / 2 + pad && Math.abs(ly) <= b.h / 2 + pad) return el;
+  }
+  return null;
+}
+let drag = null;
+stage.addEventListener('pointerdown', (e) => {
+  const p = evtPoint(e), rc = editorRC(), sel = selected();
+  stage.focus({ preventScroll: true });
+  const h = sel && handleAt(sel, p, rc);
+  if (h === 'resize') {
+    const b = boxMM(sel, rc);
+    drag = { mode: 'resize', el: sel, start: { size: sel.size, w: sel.w, h: sel.h }, dist: Math.max(0.5, Math.hypot(p.x - sel.x, p.y - sel.y)), b };
+  } else if (h === 'rotate') drag = { mode: 'rotate', el: sel };
+  else {
+    const el = hitTest(p, rc);
+    if (el) { select(el.id); if (!el.locked) drag = { mode: 'move', el, ox: p.x - el.x, oy: p.y - el.y }; }
+    else select(null);
+  }
+  if (drag) { stage.setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+stage.addEventListener('pointermove', (e) => {
+  const p = evtPoint(e), rc = editorRC();
+  if (!drag) {
+    const sel = selected(), h = sel && handleAt(sel, p, rc);
+    stage.style.cursor = h === 'resize' ? 'nwse-resize' : h === 'rotate' ? 'grab' : hitTest(p, rc) ? 'move' : 'default';
+    return;
+  }
+  const el = drag.el;
+  if (drag.mode === 'move') {
+    let nx = p.x - drag.ox, ny = p.y - drag.oy; view.guides = { v: [], h: [] };
+    if (!e.altKey) { const sn = snapMove(el, nx, ny, rc); nx = sn.x; ny = sn.y; view.guides = sn.guides; }
+    el.x = r2(nx); el.y = r2(ny);
+  } else if (drag.mode === 'rotate') {
+    let a = Math.atan2(p.y - el.y, p.x - el.x) * 180 / Math.PI + 90;
+    a = ((a % 360) + 360) % 360;
+    if (e.shiftKey) a = Math.round(a / 15) * 15; else { const n = Math.round(a / 90) * 90; if (Math.abs(a - n) < 5) a = n; }
+    el.rotation = Math.round(a) % 360;
+  } else {
+    const ratio = Math.hypot(p.x - el.x, p.y - el.y) / drag.dist;
+    if (el.type === 'text') el.size = clamp(Math.round(drag.start.size * ratio * 2) / 2, 3, 300);
+    else if (el.type === 'qr' || el.type === 'icon' || (el.type === 'image' && el.keepAspect)) {
+      el.w = clamp(r2(drag.start.w * ratio), 2, 200); if (el.type === 'image') el.h = clamp(r2(drag.start.h * ratio), 1, 60);
+    } else {
+      const a = -el.rotation * Math.PI / 180, dx = p.x - el.x, dy = p.y - el.y;
+      el.w = clamp(r2(2 * Math.abs(dx * Math.cos(a) - dy * Math.sin(a))), 1, 200);
+      if (!(el.type === 'shape' && el.shape === 'line')) el.h = clamp(r2(2 * Math.abs(dx * Math.sin(a) + dy * Math.cos(a))), 1, 60);
+    }
+  }
+  scheduleRender(); syncElUI(true);
+});
+function endDrag() { if (!drag) return; drag = null; view.guides = null; scheduleRender(); commit(); }
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+stage.addEventListener('dblclick', (e) => {
+  const el = hitTest(evtPoint(e), editorRC()); if (!el) return;
+  select(el.id); setTab('el');
+  const f = { text: 'fText', qr: 'fQr', barcode: 'fBc', table: 'fTable' }[el.type];
+  if (f && $(f).offsetParent) { $(f).focus(); $(f).select(); }
+});
+stage.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault(); view.auto = false; view.zoom = clamp(view.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), 2, 80); scheduleRender();
+}, { passive: false });
+function snapMove(el, x, y, rc) {
+  const pr = printableRect(), b = rotBox(el, rc), tol = 6 / view.zoom, gd = { v: [], h: [] };
+  const tx = [pr.x0 + 0.5, (pr.x0 + pr.x1) / 2, pr.x1 - 0.5], ty = [pr.y0 + 0.5, (pr.y0 + pr.y1) / 2, pr.y1 - 0.5];
+  for (const o of state.elements) { if (o === el) continue; const ob = rotBox(o, rc); tx.push(o.x - ob.w / 2, o.x, o.x + ob.w / 2); ty.push(o.y - ob.h / 2, o.y, o.y + ob.h / 2); }
+  const best = (v, half, targets) => { let bd = tol, res = null; for (const tg of targets) for (const off of [-half, 0, half]) { const d = tg - (v + off); if (Math.abs(d) < Math.abs(bd)) { bd = d; res = { d, tg }; } } return res; };
+  const sx = best(x, b.w / 2, tx), sy = best(y, b.h / 2, ty);
+  if (sx) { x += sx.d; gd.v.push(sx.tg); }
+  if (sy) { y += sy.d; gd.h.push(sy.tg); }
+  return { x, y, guides: gd };
+}
+
+/* ------------------------------ keyboard / clipboard / drop ------------------------------ */
+let clip = null;
+const isTyping = (t) => { const tag = (t.tagName || '').toLowerCase(); return tag === 'input' || tag === 'textarea' || tag === 'select'; };
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey, typing = isTyping(e.target), k = e.key.toLowerCase();
+  if (mod && k === 'p') { e.preventDefault(); doPrint(); return; }
+  if (typing) return;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (e.key === 'Escape') { select(null); return; }
+  const sel = selected(); if (!sel) return;
+  if (mod && k === 'c') { clip = deepCopy(sel); toast(t('copied')); return; }
+  if (mod && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  const st = e.shiftKey ? 2 : 0.5, mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k];
+  if (mv && !sel.locked) { e.preventDefault(); sel.x = r2(sel.x + mv[0]); sel.y = r2(sel.y + mv[1]); scheduleRender(); syncElUI(true); scheduleCommit(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && !sel.locked) { e.preventDefault(); deleteSelected(); }
+});
+document.addEventListener('paste', (e) => {
+  if (isTyping(e.target)) return;
+  const files = [...(e.clipboardData?.files || [])];
+  const img = files.find(f => f.type.startsWith('image/'));
+  if (img) { e.preventDefault(); addImageFile(img); return; }
+  if (clip) { e.preventDefault(); const el = normalizeEl(Object.assign(deepCopy(clip), { id: 0, x: clip.x + 1.5, y: clip.y + 1.5 })); clip = deepCopy(el); state.elements.push(el); state.selectedId = el.id; afterChange(); toast(t('pasted')); return; }
+  const txt = e.clipboardData?.getData('text/plain');
+  if (txt) { e.preventDefault(); addElement('text', { text: txt.slice(0, 500) }); }
+});
+const wrapEl = $('stageWrap');
+wrapEl.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('dropzone').hidden = false; } });
+wrapEl.addEventListener('dragleave', (e) => { if (!wrapEl.contains(e.relatedTarget)) $('dropzone').hidden = true; });
+wrapEl.addEventListener('drop', (e) => {
+  e.preventDefault(); $('dropzone').hidden = true;
+  for (const f of e.dataTransfer.files) openAnyFile(f, evtPoint(e));
+});
+function openAnyFile(f, at) {
+  const n = f.name.toLowerCase();
+  if (f.type.startsWith('image/')) addImageFile(f, at);
+  else if (/\.(csv|tsv|txt|xlsx)$/.test(n)) loadDataFile(f);
+  else if (/\.json$/.test(n)) importDesignFile(f);
+  else if (/\.(ttf|otf|woff2?)$/.test(n)) loadFontFile(f);
+}
+
+/* ------------------------------ undo / redo / autosave ------------------------------ */
+let history = [], future = [], lastSnap = '', commitTimer = null, saveTimer = null;
+const snap = () => JSON.stringify({ label: state.label, elements: state.elements });
+function commit() {
+  clearTimeout(commitTimer);
+  const s = snap(); if (s === lastSnap) return;
+  if (lastSnap) { history.push(lastSnap); if (history.length > 100) history.shift(); }
+  lastSnap = s; future = []; updateTopButtons(); scheduleSave();
+}
+function scheduleCommit() { clearTimeout(commitTimer); commitTimer = setTimeout(commit, 400); }
+function restoreSnap(s) {
+  const o = JSON.parse(s); state.label = o.label; state.elements = o.elements.map(normalizeEl);
+  if (!selected()) state.selectedId = null;
+  syncAll(); scheduleSave();
+}
+function undo() { commit(); if (!history.length) return; future.push(lastSnap); lastSnap = history.pop(); restoreSnap(lastSnap); }
+function redo() { if (!future.length) return; history.push(lastSnap); lastSnap = future.pop(); restoreSnap(lastSnap); }
+const LS_KEY = 'd11studio.v2', LS_TPL = 'd11studio.templates';
+function usedAssets(elements = state.elements) { const a = {}; for (const el of elements) if (el.type === 'image' && state.assets[el.src]) a[el.src] = state.assets[el.src]; return a; }
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveLocal, 700); }
+function saveLocal() {
+  const base = { v: 2, label: state.label, elements: state.elements, vars: state.vars, print: state.print, printer: state.printer, lang };
+  try { localStorage.setItem(LS_KEY, JSON.stringify(Object.assign({}, base, { assets: usedAssets(), data: state.data }))); }
+  catch { try { localStorage.setItem(LS_KEY, JSON.stringify(base)); } catch {} }
+}
+function loadLocal() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (!o || o.v !== 2) return false;
+    Object.assign(state.label, o.label || {}); state.assets = o.assets || {};
+    state.elements = (o.elements || []).map(normalizeEl);
+    Object.assign(state.vars, o.vars || {}); Object.assign(state.print, o.print || {}); Object.assign(state.printer, o.printer || {});
+    if (o.data && Array.isArray(o.data.rows)) state.data = o.data;
+    if (o.lang === 'en' || o.lang === 'he') lang = o.lang;
+    Object.keys(state.assets).forEach(loadAsset);
+    return true;
+  } catch { return false; }
+}
+function getTemplates() { try { return JSON.parse(localStorage.getItem(LS_TPL) || '[]'); } catch { return []; } }
+function setTemplates(list) { try { localStorage.setItem(LS_TPL, JSON.stringify(list)); return true; } catch { return false; } }
+
+/* ------------------------------ element actions ------------------------------ */
+function select(id) { state.selectedId = id; if (id != null && view.tab !== 'el') setTab('el'); syncElUI(); scheduleRender(); renderLayers(); }
+function afterChange() { syncAll(); commit(); }
+function addElement(type, props = {}) {
+  props = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
+  const pr = printableRect(), cx = r2((pr.x0 + pr.x1) / 2), cy = r2((pr.y0 + pr.y1) / 2), ph = pr.y1 - pr.y0;
+  let el;
+  if (type === 'line') el = makeEl('shape', Object.assign({ shape: 'line', w: Math.min(20, (pr.x1 - pr.x0) * 0.8), h: 1, stroke: 0.4, x: cx, y: cy }, props));
+  else if (type === 'date') el = makeEl('text', Object.assign({ text: t('dateText'), size: 10, x: cx, y: cy }, props));
+  else if (type === 'counter') el = makeEl('text', Object.assign({ text: t('counterText'), size: 14, x: cx, y: cy }, props));
+  else {
+    const base = { x: cx, y: cy };
+    if (type === 'text') base.text = state.elements.some(e => e.type === 'text') ? t('newText') : t('defaultText');
+    if (type === 'qr') base.w = Math.min(11, ph - 0.5);
+    if (type === 'icon') base.w = Math.min(9, ph - 1);
+    if (type === 'barcode') { base.h = Math.min(9, ph - 1); base.w = Math.min(30, (pr.x1 - pr.x0) - 2); }
+    if (type === 'shape') { base.w = Math.min(14, pr.x1 - pr.x0 - 2); base.h = Math.min(8, ph - 1); }
+    if (type === 'table') { base.w = Math.min(26, pr.x1 - pr.x0 - 2); base.h = Math.min(10, ph - 1); }
+    el = makeEl(type, Object.assign(base, props));
+  }
+  state.elements.push(el); state.selectedId = el.id;
+  afterChange(); setTab('el');
+  const f = { text: 'fText', qr: 'fQr', barcode: 'fBc', table: 'fTable' }[el.type];
+  if (f && window.innerWidth > 900) setTimeout(() => { if ($(f).offsetParent) { $(f).focus(); $(f).select(); } }, 30);
+  return el;
+}
+function duplicateSelected() { const s = selected(); if (!s) return; const el = normalizeEl(Object.assign(deepCopy(s), { id: 0, x: s.x + 1.5, y: s.y + 1.5, locked: false })); state.elements.push(el); state.selectedId = el.id; afterChange(); }
+function deleteSelected() { const s = selected(); if (!s) return; state.elements = state.elements.filter(e => e !== s); state.selectedId = null; afterChange(); }
+function moveLayer(dir) {
+  const s = selected(); if (!s) return; const i = state.elements.indexOf(s), j = clamp(i + dir, 0, state.elements.length - 1);
+  if (i === j) return; state.elements.splice(i, 1); state.elements.splice(j, 0, s); afterChange();
+}
+function fitSelected(el = selected(), recenter = true) {
+  if (!el || el.type !== 'text') return;
+  const pr = printableRect(), m = 0.4, W = pr.x1 - pr.x0 - 2 * m, H = pr.y1 - pr.y0 - 2 * m, rc = editorRC();
+  let lo = 2, hi = 300;
+  for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; el.size = mid; const b = rotBox(el, rc); if (b.w <= W && b.h <= H) lo = mid; else hi = mid; }
+  el.size = Math.max(3, Math.floor(lo * 2) / 2);
+  if (recenter) { el.x = r2((pr.x0 + pr.x1) / 2); el.y = r2((pr.y0 + pr.y1) / 2); }
+}
+function snapSelected(where) {
+  const el = selected(); if (!el || el.locked) return;
+  const pr = printableRect(), b = rotBox(el, editorRC()), m = 0.5;
+  if (where === 'left') el.x = pr.x0 + m + b.w / 2; if (where === 'right') el.x = pr.x1 - m - b.w / 2; if (where === 'hcenter') el.x = (pr.x0 + pr.x1) / 2;
+  if (where === 'top') el.y = pr.y0 + m + b.h / 2; if (where === 'bottom') el.y = pr.y1 - m - b.h / 2; if (where === 'vcenter') el.y = (pr.y0 + pr.y1) / 2;
+  el.x = r2(el.x); el.y = r2(el.y); afterChange();
+}
+function setLabel(changes) {
+  const before = dims(); Object.assign(state.label, changes); const after = dims();
+  for (const el of state.elements) { el.x = r2(el.x / before.dw * after.dw); el.y = r2(el.y / before.dh * after.dh); }
+  view.auto = true; syncLabelUI(); afterChange();
+}
+
+/* ------------------------------ images, fonts, data files ------------------------------ */
+function addImageFile(file, at) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 1000, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const key = 'img' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      state.assets[key] = c.toDataURL('image/png'); loadAsset(key);
+      const pr = printableRect(), aspect = c.width / c.height;
+      let h = Math.min(pr.y1 - pr.y0 - 0.5, 11), w = h * aspect;
+      if (w > pr.x1 - pr.x0 - 1) { w = pr.x1 - pr.x0 - 1; h = w / aspect; }
+      const sel = selected();
+      if (replaceTarget && sel && sel.type === 'image') { sel.src = key; sel.h = r2(sel.w / aspect); replaceTarget = false; afterChange(); return; }
+      addElement('image', { src: key, w: r2(w), h: r2(h), x: at ? r2(at.x) : undefined, y: at ? r2(at.y) : undefined });
+    };
+    img.onerror = () => toast(t('errImage'), 'err');
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+let replaceTarget = false;
+async function loadFontFile(file) {
+  try {
+    const name = file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40) || 'Custom';
+    const face = new FontFace(name, await file.arrayBuffer()); await face.load(); document.fonts.add(face);
+    FONT_CSS[name] = `"${name}", Arial, sans-serif`; if (!customFonts.includes(name)) customFonts.push(name);
+    buildFontSelects(); const el = selected(); if (el && (el.type === 'text' || el.type === 'table')) { el.font = name; afterChange(); }
+    setTimeout(scheduleRender, 50); toast(t('fontLoaded', { f: name }));
+  } catch { toast(t('errFont'), 'err'); }
+}
+async function queryFonts() {
+  try {
+    if (!window.queryLocalFonts) throw 0;
+    const list = await window.queryLocalFonts(); const fam = [...new Set(list.map(f => f.family))].sort((a, b) => a.localeCompare(b));
+    for (const f of fam) if (!FONT_CSS[f] && !localFonts.includes(f)) localFonts.push(f);
+    buildFontSelects(); toast(t('fontsLoaded', { n: fam.length }));
+  } catch { toast(t('fontsNone'), 'err'); }
+}
+function parseDelimited(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = ['\t', ';', ','].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+    if (ch === '"' && cell === '') q = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+async function readXlsx(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
+  let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('zip');
+  const count = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const entries = {};
+  for (let k = 0; k < count && dv.getUint32(p, true) === 0x02014b50; k++) {
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    entries[dec.decode(u8.slice(p + 46, p + 46 + nl))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+    p += 46 + nl + xl + cl;
+  }
+  const read = async (name) => {
+    const e = entries[name]; if (!e) return null;
+    const start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true), data = u8.slice(start, start + e.size);
+    if (e.method === 0) return dec.decode(data);
+    const ab = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return dec.decode(ab);
+  };
+  const xml = (s) => new DOMParser().parseFromString(s, 'application/xml');
+  const shared = []; const ss = await read('xl/sharedStrings.xml');
+  if (ss) for (const si of xml(ss).getElementsByTagName('si')) shared.push([...si.getElementsByTagName('t')].map(n => n.textContent).join(''));
+  let sheet = 'xl/worksheets/sheet1.xml';
+  try {
+    const wb = xml(await read('xl/workbook.xml')), rid = wb.getElementsByTagName('sheet')[0].getAttribute('r:id');
+    const rel = [...xml(await read('xl/_rels/workbook.xml.rels')).getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid);
+    const tg = rel.getAttribute('Target'); sheet = tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, '');
+  } catch {}
+  const sx = xml(await read(sheet) || await read(Object.keys(entries).find(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))));
+  const table = [];
+  for (const r of sx.getElementsByTagName('row')) {
+    const ri = (+r.getAttribute('r') || table.length + 1) - 1; const out = table[ri] = table[ri] || [];
+    let auto = 0;
+    for (const c of r.getElementsByTagName('c')) {
+      const ref = c.getAttribute('r') || ''; let ci = auto;
+      const letters = (ref.match(/^[A-Z]+/) || [''])[0]; if (letters) { ci = 0; for (const ch of letters) ci = ci * 26 + ch.charCodeAt(0) - 64; ci--; }
+      auto = ci + 1;
+      const tp = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent ?? '';
+      out[ci] = tp === 's' ? (shared[+v] ?? '') : tp === 'inlineStr' ? [...c.getElementsByTagName('t')].map(n => n.textContent).join('') : tp === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v;
+    }
+  }
+  return [...table].map(r => Array.from(r || [], x => x ?? '')).filter(r => r.some(c => String(c).trim() !== ''));
+}
+function setData(table, name) {
+  if (!table.length) throw new Error('empty');
+  const seen = {}, headers = table[0].map((h, i) => { let k = String(h ?? '').trim() || 'col' + (i + 1); while (seen[k]) k += '_'; seen[k] = 1; return k; });
+  state.data = { headers, name, rows: table.slice(1).map(r => Object.fromEntries(headers.map((h, i) => [h, String(r[i] ?? '')]))) };
+  view.batch = 0; syncDataUI(); syncAll(); scheduleSave();
+  toast(t('dataLoaded', { r: state.data.rows.length, c: headers.length, f: name }));
+}
+async function loadDataFile(f) {
+  try {
+    if (/\.xlsx$/i.test(f.name)) setData(await readXlsx(await f.arrayBuffer()), f.name);
+    else setData(parseDelimited(await f.text()), f.name);
+  } catch (e) { logLine('!', 'data: ' + (e.message || e)); toast(t('errData'), 'err'); }
+}
+
+/* ------------------------------ templates ------------------------------ */
+function tplDesign(label, elements, vars) { return { label: Object.assign({ len: 30, wid: 14, orientation: 'h', border: 'none', cable: false, tail: 35, tailSide: 'right', split: 2, mirror: 'copy' }, label), elements, vars }; }
+const BUILTIN = [
+  ['tpl1', () => tplDesign({ len: 30, wid: 14 }, [{ type: 'text', text: lang === 'he' ? 'שם על המדבקה' : 'Your label', x: 15, y: 7, size: 16, autoFit: true }])],
+  ['tpl2', () => tplDesign({ len: 50, wid: 14 }, [
+    { type: 'text', text: lang === 'he' ? 'שם המוצר' : 'Product name', x: 38, y: 4.4, size: 9, bold: false },
+    { type: 'text', text: '₪19.90', x: 38, y: 9.7, size: 14 },
+    { type: 'barcode', format: 'ean13', data: '729000000001', x: 13.5, y: 7, w: 24, h: 11, textSize: 6 }])],
+  ['tpl3', () => tplDesign({ len: 40, wid: 12 }, [
+    { type: 'text', text: lang === 'he' ? 'הוכן: {date}' : 'Made: {date}', x: 20, y: 3.5, size: 9, bold: false },
+    { type: 'text', text: lang === 'he' ? 'בתוקף עד: {date+3}' : 'Best before: {date+3}', x: 20, y: 8.6, size: 9 }])],
+  ['tpl4', () => tplDesign({ len: 40, wid: 14 }, [
+    { type: 'qr', data: 'https://example.com', x: 7.5, y: 7, w: 11.5 },
+    { type: 'text', text: lang === 'he' ? 'סרקו לפרטים' : 'Scan for details', x: 26, y: 7, size: 11 }])],
+  ['tpl5', () => tplDesign({ len: 50, wid: 14 }, [
+    { type: 'qr', qrType: 'wifi', qf: { ssid: 'MyWiFi', pass: '12345678', sec: 'WPA' }, x: 7.5, y: 7, w: 11.5, ecc: 'L' },
+    { type: 'icon', icon: 'wifi', x: 18.5, y: 7, w: 6.5 },
+    { type: 'text', text: lang === 'he' ? 'רשת: MyWiFi\nסיסמה: 12345678' : 'Network: MyWiFi\nPassword: 12345678', x: 35.5, y: 7, size: 7.5 }])],
+  ['tpl6', () => tplDesign({ len: 40, wid: 12 }, [
+    { type: 'text', text: lang === 'he' ? 'פריט\n#{n}' : 'Item\n#{n}', x: 7.5, y: 6, size: 9 },
+    { type: 'barcode', format: 'code128', data: 'ITEM-{n}', x: 26, y: 6, w: 25, h: 10, textSize: 5.5 }], { nPad: 3, nCount: 10, nStart: 1, nStep: 1 })],
+  ['tpl7', () => tplDesign({ len: 109, wid: 12.5, cable: true, tail: 35, split: 2, mirror: 'copy' }, [
+    { type: 'text', text: lang === 'he' ? 'שרת 1\nSERVER-1' : 'Server 1\nRACK A', x: 18.5, y: 6.25, size: 8 }])],
+  ['tpl8', () => tplDesign({ len: 30, wid: 14 }, [
+    { type: 'icon', icon: 'leaf', x: 5.6, y: 7, w: 8 },
+    { type: 'text', text: lang === 'he' ? 'פפריקה' : 'Paprika', x: 19, y: 7, size: 13 }])],
+  ['tpl9', () => tplDesign({ len: 40, wid: 14 }, [
+    { type: 'icon', icon: 'fragile', x: 6, y: 7, w: 9 },
+    { type: 'text', text: lang === 'he' ? 'שביר!\nFRAGILE' : 'FRAGILE\nHANDLE WITH CARE', x: 24.5, y: 7, size: 8.5, invert: true }])],
+  ['tpl10', () => tplDesign({ len: 50, wid: 14 }, [
+    { type: 'icon', icon: 'phone', x: 5.5, y: 7, w: 8 },
+    { type: 'text', text: lang === 'he' ? 'ישראל ישראלי\n050-1234567' : 'Jane Doe\n+1 555 0100', x: 29, y: 7, size: 9.5 }])],
+  ['tpl11', () => tplDesign({ len: 40, wid: 12, border: 'rounded' }, [
+    { type: 'text', text: lang === 'he' ? 'ארון 3 – מדף עליון' : 'Cabinet 3 – top shelf', x: 20, y: 6, size: 9 }])]
+];
+function applyDesign(d, assets) {
+  if (assets) Object.assign(state.assets, assets);
+  state.label = Object.assign({}, state.label, d.label);
+  state.elements = d.elements.map(e => normalizeEl(Object.assign({}, e, { id: 0 })));
+  if (d.vars) Object.assign(state.vars, d.vars);
+  Object.keys(state.assets).forEach(loadAsset);
+  for (const el of state.elements) if (el.type === 'text' && el.autoFit) fitSelected(el, false);
+  state.selectedId = null; view.auto = true; view.batch = 0; afterChange(); syncDataUI();
+}
+function thumbFor(design, assets) {
+  const save = { label: state.label, elements: state.elements, assets: state.assets };
+  state.label = Object.assign({}, state.label, design.label);
+  state.elements = design.elements.map(e => normalizeEl(Object.assign({}, e, { id: 0 })));
+  if (assets) { state.assets = Object.assign({}, state.assets, assets); Object.keys(assets).forEach(loadAsset); }
+  for (const el of state.elements) if (el.type === 'text' && el.autoFit) fitSelected(el, false);
+  const { dw, dh } = dims(), s = Math.min(160 / dw, 76 / dh), c = document.createElement('canvas');
+  c.width = Math.round(dw * s * 2); c.height = Math.round(dh * s * 2);
+  const g = c.getContext('2d'); g.scale(2, 2);
+  drawDesign(g, s, { print: false, dp: activeProfile().dpmm, vars: { now: new Date(), n: state.vars.nStart, row: null } });
+  c.style.width = Math.round(dw * s) + 'px'; c.style.height = Math.round(dh * s) + 'px';
+  Object.assign(state, save);
+  return c;
+}
+function openTemplates() {
+  const grid = $('tplGrid'); grid.innerHTML = '';
+  for (const [key, fn] of BUILTIN) grid.appendChild(tplCard(t(key), fn(), null, null));
+  const mine = $('myTplGrid'); mine.innerHTML = ''; const list = getTemplates();
+  if (!list.length) mine.innerHTML = `<p class="note">${t('noTpl')}</p>`;
+  list.forEach((tp, i) => mine.appendChild(tplCard(tp.name, tp.design, tp.assets, () => { const l = getTemplates(); l.splice(i, 1); setTemplates(l); openTemplates(); })));
+  if (!$('dlgTemplates').open) $('dlgTemplates').showModal();
+}
+function tplCard(name, design, assets, onDelete) {
+  const b = document.createElement('div'); b.className = 'tcard'; b.tabIndex = 0; b.setAttribute('role', 'button');
+  const th = document.createElement('div'); th.className = 'thumb'; th.appendChild(thumbFor(design, assets));
+  const sp = document.createElement('span'); sp.textContent = name; b.append(th, sp);
+  const go = () => { if (state.elements.length && !confirm(t('confirmReplace'))) return; applyDesign(deepCopy(design), assets); $('dlgTemplates').close(); };
+  b.addEventListener('click', go); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  if (onDelete) { const d = document.createElement('button'); d.className = 'del'; d.innerHTML = svgIcon('x'); d.title = t('del'); d.addEventListener('click', (e) => { e.stopPropagation(); onDelete(); }); b.appendChild(d); }
+  return b;
+}
+function saveTemplate() {
+  const name = prompt(t('tplName'), ''); if (!name) return;
+  const list = getTemplates(); list.unshift({ name: name.slice(0, 60), design: { label: deepCopy(state.label), elements: deepCopy(state.elements), vars: deepCopy(state.vars) }, assets: usedAssets() });
+  if (!setTemplates(list)) { list[0].assets = {}; setTemplates(list); }
+  openTemplates();
+}
+
+/* ------------------------------ UI: panels ------------------------------ */
+const TYPE_NAME = { text: 'elText', qr: 'elQr', barcode: 'elBarcode', image: 'elImage', icon: 'elIcon', shape: 'elShape', table: 'elTable' };
+const TYPE_ICON = { text: 'text', qr: 'qr', barcode: 'barcode', image: 'image', icon: 'star', shape: 'shape', table: 'table' };
+function setTab(tab) {
+  view.tab = tab;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => { p.hidden = p.dataset.panel !== tab; });
+}
+function fillSelect(sel, items, value) {
+  sel.innerHTML = '';
+  for (const it of items) {
+    if (it.group) { const g = document.createElement('optgroup'); g.label = it.group; for (const [v, l] of it.items) { const o = document.createElement('option'); o.value = v; o.textContent = l; g.appendChild(o); } sel.appendChild(g); continue; }
+    const o = document.createElement('option'); o.value = it[0]; o.textContent = it[1]; sel.appendChild(o);
+  }
+  if (value != null) sel.value = String(value);
+}
+function buildFontSelects() {
+  const items = [{ group: lang === 'he' ? 'גופנים' : 'Fonts', items: FONTS.map(([n]) => [n, n]) }];
+  if (customFonts.length) items.push({ group: lang === 'he' ? 'שהעלית' : 'Uploaded', items: customFonts.map(n => [n, n]) });
+  if (localFonts.length) items.push({ group: lang === 'he' ? 'במחשב' : 'On this computer', items: localFonts.map(n => [n, n]) });
+  document.querySelectorAll('.fontSel').forEach(s => { fillSelect(s, items); });
+  syncElUI();
+}
+function buildSelects() {
+  document.querySelectorAll('select[data-prop=dir]').forEach(s => { s.options[0].textContent = t('dirAuto'); s.options[1].textContent = t('dirRtl'); s.options[2].textContent = t('dirLtr'); });
+  fillSelect($('qrType'), [['text', t('qtText')], ['wifi', t('qtWifi')], ['phone', t('qtPhone')], ['sms', t('qtSms')], ['email', t('qtEmail')], ['contact', t('qtContact')]]);
+  document.querySelector('[data-qf=sec] option[value=nopass]').textContent = t('nopass');
+  const dith = document.querySelector('select[data-prop=dither]'); ['dithFs', 'dithAtk', 'dithBayer', 'dithThr'].forEach((k, i) => { dith.options[i].textContent = t(k); });
+  fillSelect($('selPreset'), [
+    { group: t('grpStd'), items: PRESETS.map(([l, w]) => [`${l}x${w}`, `${l} × ${w} ${t('mm')}`]) },
+    { group: t('grpCable'), items: CABLE_PRESETS.map(p => [`c${p.len}x${p.wid}x${p.tail}`, `${p.len} × ${p.wid} ${t('mm')} (${p.len - p.tail}+${p.tail})`]) },
+    ['custom', t('presetCustom')]]);
+  fillSelect($('selBorder'), [['none', t('bNone')], ['thin', t('bThin')], ['thick', t('bThick')], ['double', t('bDouble')], ['rounded', t('bRounded')], ['dashed', t('bDashed')]]);
+  fillSelect($('selTailSide'), [['right', t('tailRight')], ['left', t('tailLeft')]]);
+  fillSelect($('selSplit'), [['1', t('split1')], ['2copy', t('split2copy')], ['2flip', t('split2flip')]]);
+  const now = new Date(); fillSelect($('selDateFmt'), DATE_FMTS.map(f => { const keep = state.vars.dateFmt; state.vars.dateFmt = f; const s = fmtDate(now); state.vars.dateFmt = keep; return [f, s]; }));
+  fillSelect($('selModel'), [['auto', t('auto')], ...Object.values(PROFILES).map(p => [p.key, p.name])]);
+  fillSelect($('selTask'), [['auto', t('auto')], ...TASKS.map(x => [x, x])]);
+  fillSelect($('selLabelType'), [[1, t('ltGap')], [5, t('ltClear')]]);
+  buildDensity(); buildFontSelects();
+  const ig = $('iconGrid'); ig.innerHTML = '';
+  for (const name of Object.keys(ICONS)) {
+    const b = document.createElement('button'); b.dataset.set = 'icon'; b.dataset.val = name; b.title = (I18N[lang].ic || {})[name] || name;
+    const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = g.strokeStyle = COLORS.ink; g.lineCap = 'round'; g.lineJoin = 'round'; ICONS[name](g);
+    b.appendChild(c); ig.appendChild(b);
+  }
+}
+let densityProfile = null;
+function buildDensity() {
+  const prof = activeProfile(), [mn, mx, def] = prof.dens;
+  if (densityProfile && prof.key !== densityProfile) state.print.density = def;
+  densityProfile = prof.key; state.print.density = clamp(state.print.density, mn, mx);
+  const items = []; for (let n = mn; n <= mx; n++) items.push([n, n === def ? t('densityDef', { n }) : String(n)]);
+  fillSelect($('selDensity'), items, state.print.density);
+}
+function visibleFor(el, attr) { const list = (attr || '').split(/\s+/); return list.includes(el.type); }
+function syncElUI(light = false) {
+  const el = selected(), body = $('elBody');
+  $('elEmpty').hidden = !!el; body.hidden = !el;
+  updateTopButtons();
+  if (!el) return;
+  if (!light) {
+    $('elTitle').textContent = t(el.type === 'shape' && el.shape === 'line' ? 'elLine' : TYPE_NAME[el.type]);
+    $('elIcon').innerHTML = svgIcon(el.type === 'shape' && el.shape === 'line' ? 'line' : TYPE_ICON[el.type]);
+    body.querySelectorAll('[data-for]').forEach(s => { s.hidden = !visibleFor(el, s.dataset.for); });
+    body.querySelectorAll('[data-has]').forEach(n => { const k = n.dataset.has; n.hidden = !(k in el) || (k === 'h' && (el.type === 'qr' || el.type === 'icon' || (el.type === 'shape' && el.shape === 'line'))); });
+    body.querySelectorAll('[data-shape-only]').forEach(n => { n.hidden = el.shape === 'line'; });
+    body.querySelectorAll('[data-qrtype]').forEach(n => { n.hidden = !(n.dataset.qrtype.split(' ').includes(el.qrType)); });
+  }
+  body.querySelectorAll('[data-prop]').forEach(inp => {
+    const k = inp.dataset.prop; if (!(k in el) || document.activeElement === inp) return;
+    if (inp.type === 'checkbox') inp.checked = !!el[k]; else inp.value = el[k];
+  });
+  body.querySelectorAll('[data-qf]').forEach(inp => { if (document.activeElement === inp) return; const v = el.qf ? el.qf[inp.dataset.qf] : ''; if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v ?? ''; });
+  body.querySelectorAll('[data-toggle]').forEach(b => b.setAttribute('aria-pressed', !!el[b.dataset.toggle]));
+  body.querySelectorAll('[data-set]').forEach(b => { const k = b.dataset.set; const v = b.hasAttribute('data-num') ? +b.dataset.val : b.dataset.val; b.setAttribute('aria-pressed', k === 'rotation' ? ((el.rotation % 360) + 360) % 360 === v : el[k] === v); });
+  const rc = editorRC();
+  if (el.type === 'qr') { const g = qrGeom(el, rc); $('qrInfo').textContent = g.err ? g.err : t('qrInfo', { v: g.q.version, n: g.q.size, m: g.m }) + (g.m < 2 ? ' ' + t('qrSmall') : ''); $('qrInfo').className = g.err || g.m < 2 ? 'err' : 'note'; }
+  if (el.type === 'barcode') { const g = bcGeom(el, rc); $('bcErr').hidden = !g.err; $('bcErr').textContent = g.err || ''; }
+  renderVarChips();
+}
+function renderVarChips() {
+  const base = ['{date}', '{date+30}', '{time}', '{n}'], heads = state.data.headers.map(h => '{' + h + '}');
+  document.querySelectorAll('[data-vars]').forEach(box => {
+    const key = base.concat(heads).join('|'); if (box.dataset.key === key) return; box.dataset.key = key; box.innerHTML = '';
+    for (const v of base.concat(heads)) { const b = document.createElement('button'); b.className = 'vchip'; b.textContent = v; b.type = 'button'; b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => insertToken(box.dataset.vars, v)); box.appendChild(b); }
+  });
+}
+function insertToken(fieldId, tok) {
+  const f = $(fieldId), el = selected(); if (!f || !el) return;
+  const s = f.selectionStart ?? f.value.length, e = f.selectionEnd ?? s;
+  f.value = f.value.slice(0, s) + tok + f.value.slice(e); f.selectionStart = f.selectionEnd = s + tok.length; f.focus();
+  f.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function renderLayers() {
+  const box = $('layers'); box.innerHTML = '';
+  [...state.elements].reverse().forEach(el => {
+    const b = document.createElement('button'); b.className = 'layer' + (el.id === state.selectedId ? ' sel' : '');
+    const label = el.type === 'text' ? el.text.split('\n')[0] : el.type === 'qr' ? qrRaw(el) : el.type === 'barcode' ? el.data : el.type === 'icon' ? ((I18N[lang].ic || {})[el.icon] || el.icon) : t(el.type === 'shape' && el.shape === 'line' ? 'elLine' : TYPE_NAME[el.type]);
+    b.innerHTML = svgIcon(el.locked ? 'lock' : el.type === 'shape' && el.shape === 'line' ? 'line' : TYPE_ICON[el.type]);
+    const sp = document.createElement('span'); sp.textContent = label || t(TYPE_NAME[el.type]); b.appendChild(sp);
+    b.addEventListener('click', () => select(el.id)); box.appendChild(b);
+  });
+}
+function syncLabelUI() {
+  const lb = state.label;
+  const key = lb.cable ? `c${lb.len}x${lb.wid}x${lb.tail}` : `${lb.len}x${lb.wid}`;
+  $('selPreset').value = [...$('selPreset').options].some(o => o.value === key) ? key : 'custom';
+  $('numLen').value = lb.len; $('numWid').value = lb.wid;
+  document.querySelectorAll('#segOrient button').forEach(b => b.setAttribute('aria-pressed', b.dataset.orient === lb.orientation));
+  $('orientRow').hidden = lb.cable; $('selBorder').value = lb.border;
+  $('chkCable').checked = lb.cable; $('cableOpts').hidden = !lb.cable;
+  $('numTail').value = lb.tail; $('selTailSide').value = lb.tailSide; $('selSplit').value = lb.split === 1 ? '1' : '2' + lb.mirror;
+  $('sizeLbl').textContent = `\u2066${lb.len} × ${lb.wid}\u2069 ${t('mm')}`;
+}
+function syncDataUI() {
+  const v = state.vars;
+  $('nStart').value = v.nStart; $('nStep').value = v.nStep; $('nPad').value = v.nPad; $('nCount').value = v.nCount;
+  $('selDateFmt').value = v.dateFmt; $('selTimeFmt').value = v.timeFmt;
+  const d = state.data, tb = $('dataTable'); tb.innerHTML = ''; $('btnDataClear').hidden = !d.rows.length;
+  if (d.rows.length) {
+    $('dataInfo').textContent = t('dataLoaded', { r: d.rows.length, c: d.headers.length, f: d.name });
+    const tr = document.createElement('tr');
+    d.headers.forEach(h => { const th = document.createElement('th'); th.textContent = h; th.title = '{' + h + '}'; th.addEventListener('click', () => {
+      const el = selected(); const f = el && { text: 'fText', qr: 'fQr', barcode: 'fBc', table: 'fTable' }[el.type];
+      if (f) { setTab('el'); insertToken(f, '{' + h + '}'); } else addElement('text', { text: '{' + h + '}' });
+    }); tr.appendChild(th); });
+    tb.appendChild(tr);
+    d.rows.slice(0, 6).forEach(r => { const rr = document.createElement('tr'); d.headers.forEach(h => { const td = document.createElement('td'); td.textContent = r[h]; rr.appendChild(td); }); tb.appendChild(rr); });
+  } else $('dataInfo').textContent = t('dataNote');
+  renderVarChips();
+}
+function syncPrintUI() {
+  const p = state.print;
+  $('numCopies').value = p.copies; $('selLabelType').value = p.labelType; $('rngThreshold').value = p.threshold; $('thVal').textContent = p.threshold;
+  $('chkMirror').checked = p.mirror; $('chkInvertAll').checked = p.invertAll; syncCalib();
+  $('selModel').value = state.printer.model; $('selTask').value = state.printer.task; $('chkShowAll').checked = state.printer.showAll;
+  buildDensity();
+}
+function syncBatch() {
+  const n = batchCount(); view.batch = clamp(view.batch, 0, n - 1);
+  $('batchNav').hidden = n <= 1; $('batchVal').textContent = `${view.batch + 1} / ${n}`;
+  $('batchInfo').textContent = n > 1 ? t('batchInfo', { n }) : t('batchOne', { c: state.print.copies });
+}
+function syncAll() { syncLabelUI(); syncElUI(); syncPrintUI(); syncBatch(); renderLayers(); scheduleRender(); updateTopButtons(); }
+function updateTopButtons() {
+  $('btnUndo').disabled = !history.length; $('btnRedo').disabled = !future.length;
+  $('btnPreview').setAttribute('aria-pressed', view.mono);
+}
+function updateStatus() {
+  const dot = $('stDot'), txt = $('stText');
+  dot.className = 'dot' + (printer.printing ? ' busy' : printer.connected ? ' on' : '');
+  txt.textContent = printer.connected ? (printer.printing ? t('stPrinting') : (printer.device?.name || t('stConnected'))) : connecting ? t('stConnecting') : t('connect');
+  $('connLbl').textContent = printer.connected ? t('disconnect') : t('connect');
+  $('printerInfo').textContent = printer.connected ? `${t('connected', { d: printer.device?.name || '?' })}. ${activeProfile().name}, ${activeTask()}.` : t('stDisconnected');
+  $('btnConnect').disabled = $('btnConnect2').disabled = connecting || printer.printing;
+  const stop = printingJob; $('btnPrint').classList.toggle('stop', stop); $('printLbl').textContent = stop ? t('stop') : t('print');
+}
+printer.onstate = () => { updateStatus(); buildDensity(); };
+function applyI18n() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = t(n.dataset.i18nTitle); n.setAttribute('aria-label', n.title); });
+  $('btnLang').innerHTML = `<span class="lbl">${t('langBtn')}</span><span class="short">${lang === 'he' ? 'EN' : 'עב'}</span>`; document.title = t('appName');
+  $('btnBatchPrev').innerHTML = svgIcon(lang === 'he' ? 'chevR' : 'chevL'); $('btnBatchNext').innerHTML = svgIcon(lang === 'he' ? 'chevL' : 'chevR');
+  if (!navigator.bluetooth) { $('btWarn').hidden = false; $('btWarn').textContent = t('errNoBt'); }
+  buildSelects(); syncAll(); syncDataUI(); updateStatus(); updateQuickAccess(); syncCalib();
+}
+
+/* ------------------------------ connect & print ------------------------------ */
+let connecting = false, printingJob = false, stopReq = false;
+async function connectPrinter() {
+  connecting = true; updateStatus();
+  try { await printer.connect(state.printer.showAll); toast(t('connected', { d: printer.device?.name || '?' })); }
+  catch (e) {
+    if (e && e.name === 'NotFoundError') toast(t('cancelled'));
+    else toast(e.message === t('errNoBt') ? e.message : t('errConnect', { m: e.message || e }), 'err');
+    logLine('!', 'connect: ' + (e.message || e));
+  } finally { connecting = false; updateStatus(); syncAll(); }
+}
+function validateDesign(n) {
+  for (let i = 0; i < Math.min(n, 200); i++) {
+    const rc = { print: true, dp: activeProfile().dpmm, vars: varsFor(i) };
+    for (const el of state.elements) {
+      const g = el.type === 'qr' ? qrGeom(el, rc) : el.type === 'barcode' ? bcGeom(el, rc) : null;
+      if (g && g.err) return `${t(TYPE_NAME[el.type])}${n > 1 ? ' (' + (i + 1) + ')' : ''}: ${g.err}`;
+    }
+  }
+  return null;
+}
+async function doPrint() {
+  if (printingJob) { stopReq = true; toast(t('stopping'), '', { sticky: true }); return; }
+  const n = batchCount(), err = validateDesign(n);
+  if (err) { toast(t('errFix', { m: err }), 'err'); return; }
+  if (!(await confirmSize())) return;
+  if (!printer.connected) { await connectPrinter(); if (!printer.connected) return; }
+  printingJob = true; stopReq = false; updateStatus();
+  try {
+    const prof = activeProfile(), task = activeTask(), [mn, mx] = prof.dens;
+    for (let i = 0; i < n; i++) {
+      if (stopReq) break;
+      view.batch = i; syncBatch(); scheduleRender();
+      const rc = { print: true, dp: prof.dpmm, vars: varsFor(i) };
+      const enc = encodeImage(buildPrintCanvas(prof, rc), prof.head), copies = rowCopies(i);
+      const head = n > 1 ? t('labelOf', { i: i + 1, n }) + ' – ' : '';
+      logLine('i', `print ${i + 1}/${n}: ${prof.key}, ${task}, ${enc.rows}×${enc.cols}, copies ${copies}`);
+      await printer.print(enc, { task, copies, density: clamp(+state.print.density, mn, mx), labelType: +state.print.labelType || 1 }, (ph, a, b) => {
+        const frac = ph === 'send' ? a * 0.7 : 0.7 + 0.3 * a / b;
+        toast(head + (ph === 'send' ? t('sending', { p: Math.round(a * 100) }) : t('printingPg', { a, b })), '', { sticky: true, progress: Math.round(((i + frac) / n) * 100), button: t('stop'), onButton: () => { stopReq = true; toast(t('stopping'), '', { sticky: true }); } });
+      });
+      if (i < n - 1) await sleep(400);
+    }
+    toast(stopReq ? t('stopped') : t('done'));
+  } catch (e) { toast(e.message || String(e), 'err'); logLine('!', 'print: ' + (e.message || e)); }
+  finally { printingJob = false; stopReq = false; updateStatus(); }
+}
+
+function syncCalib() {
+  const f = (v) => `⁦${v > 0 ? '+' : ''}${r2(v)}⁩ ${t('mm')}`;
+  $('calX').textContent = f(+state.print.offX || 0); $('calY').textContent = f(+state.print.offY || 0);
+}
+/* Alignment test page: frame around the printable area, mm ticks, centre line and the label length. */
+function buildTestCanvas(prof) {
+  const lb = state.label, s = prof.dpmm, rows = Math.max(8, Math.round(lb.len * s)), cols = prof.head;
+  const c = document.createElement('canvas'); c.width = rows; c.height = cols;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, rows, cols);
+  const b = printBand(), y0 = Math.max(0, b.top), y1 = Math.min(lb.wid, b.bottom), L = lb.len;
+  g.save(); g.translate(Math.round((+state.print.offX || 0) * s), -Math.round(b.top * s));
+  g.strokeStyle = g.fillStyle = '#000'; g.lineWidth = Math.max(2, Math.round(0.3 * s));
+  g.strokeRect(0.5 * s, (y0 + 0.5) * s, (L - 1) * s, (y1 - y0 - 1) * s);
+  g.lineWidth = Math.max(1, Math.round(0.15 * s));
+  for (let mm = 1; mm < L; mm++) {
+    const len = mm % 10 === 0 ? 2.6 : mm % 5 === 0 ? 1.8 : 1;
+    g.beginPath(); g.moveTo(mm * s + .5, (y0 + 0.5) * s); g.lineTo(mm * s + .5, (y0 + 0.5 + len) * s); g.stroke();
+    g.beginPath(); g.moveTo(mm * s + .5, (y1 - 0.5) * s); g.lineTo(mm * s + .5, (y1 - 0.5 - len) * s); g.stroke();
+  }
+  g.setLineDash([0.8 * s, 0.6 * s]); g.beginPath(); g.moveTo(L / 2 * s, (y0 + 3.4) * s); g.lineTo(L / 2 * s, (y1 - 3.4) * s); g.stroke(); g.setLineDash([]);
+  g.textBaseline = 'middle'; g.direction = 'ltr';
+  const fs = Math.min(3, (y1 - y0) / 4);
+  g.font = `bold ${fs * s}px Arial, sans-serif`;
+  g.textAlign = 'left'; g.fillText('◄ L', 1.6 * s, (y0 + y1) / 2 * s);
+  g.textAlign = 'right'; g.fillText('R ►', (L - 1.6) * s, (y0 + y1) / 2 * s);
+  if (L >= 28) { g.textAlign = 'center'; g.font = `bold ${fs * 0.8 * s}px Arial, sans-serif`;
+    const tx = `${L} mm`, w = g.measureText(tx).width + s; g.fillStyle = '#fff'; g.fillRect(L / 2 * s - w / 2, ((y0 + y1) / 2 - fs * 0.55) * s, w, fs * 1.1 * s);
+    g.fillStyle = '#000'; g.fillText(tx, L / 2 * s, (y0 + y1) / 2 * s); }
+  g.restore();
+  toMono(c, 128);
+  return c;
+}
+async function doTestPrint() {
+  if (printingJob) return;
+  if (!printer.connected) { await connectPrinter(); if (!printer.connected) return; }
+  printingJob = true; updateStatus();
+  try {
+    const prof = activeProfile(), [mn, mx] = prof.dens;
+    const enc = encodeImage(buildTestCanvas(prof), prof.head);
+    await printer.print(enc, { task: activeTask(), copies: 1, density: clamp(+state.print.density, mn, mx), labelType: +state.print.labelType || 1 },
+      (ph, a, b) => toast(ph === 'send' ? t('sending', { p: Math.round(a * 100) }) : t('printingPg', { a, b }), '', { sticky: true, progress: Math.round((ph === 'send' ? a * 0.7 : 0.7 + 0.3 * a / b) * 100) }));
+    toast(t('testDone'));
+  } catch (e) { toast(e.message || String(e), 'err'); }
+  finally { printingJob = false; updateStatus(); }
+}
+const LS_SIZES = 'd11studio.confirmedSizes';
+function sizeKey() { const lb = state.label; return `${lb.len}x${lb.wid}${lb.cable ? 'c' + lb.tail : ''}`; }
+async function confirmSize() {
+  let ok = []; try { ok = JSON.parse(localStorage.getItem(LS_SIZES) || '[]'); } catch {}
+  if (ok.includes(sizeKey())) return true;
+  const yes = await new Promise(resolve => {
+    const d = $('dlgSize'), lb = state.label;
+    $('sizeAskVal').textContent = `${lb.len} × ${lb.wid} mm`;
+    const cv = $('sizeAskCanvas'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    const k = Math.min(300 / lb.len, 90 / lb.wid), w = lb.len * k, h = lb.wid * k, x = (cv.width - w) / 2, y = 22;
+    g.fillStyle = COLORS.liner; g.fillRect(0, y - 10, cv.width, h + 20);
+    roundRectPath(g, x, y, w, h, 8); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#9aa5af'; g.stroke();
+    const tmp = buildPrintCanvas(activeProfile(), Object.assign(editorRC(), { print: true }));
+    const bt = printBand(); g.save(); roundRectPath(g, x, y, w, h, 8); g.clip();
+    g.drawImage(tmp, x, y + Math.max(0, bt.top) * k, w, HEAD_MM * k); g.restore();
+    g.strokeStyle = COLORS.ink; g.fillStyle = COLORS.ink; g.lineWidth = 1.5; g.font = '600 13px system-ui, Arial'; g.textAlign = 'center'; g.direction = 'ltr';
+    g.beginPath(); g.moveTo(x, y + h + 18); g.lineTo(x + w, y + h + 18); g.stroke(); g.fillText(`${lb.len} mm`, x + w / 2, y + h + 34);
+    const done = (v) => { d.close(); resolve(v); };
+    $('btnSizeYes').onclick = () => done(true); $('btnSizeChange').onclick = () => done(false);
+    d.oncancel = (e) => { e.preventDefault(); done(false); };
+    d.showModal();
+  });
+  if (yes) { ok.push(sizeKey()); try { localStorage.setItem(LS_SIZES, JSON.stringify(ok)); } catch {} }
+  else setTab('label');
+  return yes;
+}
+/* ---- installable app (works when served over https, e.g. GitHub Pages) ---- */
+let deferredInstall = null;
+const isHosted = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+function setupPWA() {
+  if (!isHosted) return;
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);
+  const a = document.createElement('link'); a.rel = 'apple-touch-icon'; a.href = 'icon-192.png'; document.head.appendChild(a);
+  const fav = document.querySelector('link[rel=icon]'); if (fav) fav.href = 'icon-192.png';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => logLine('!', 'sw: ' + e.message));
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; $('btnInstall').hidden = false; updateQuickAccess(); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; $('btnInstall').hidden = true; updateQuickAccess(); });
+async function installApp() {
+  if (!deferredInstall) { setTab('print'); $('quickAccess').scrollIntoView({ block: 'center' }); return; }
+  deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {}
+  deferredInstall = null; $('btnInstall').hidden = true; updateQuickAccess();
+}
+function updateQuickAccess() {
+  const box = $('quickAccess'); box.innerHTML = '';
+  const p = (txt) => { const e = document.createElement('p'); e.className = 'note'; e.style.marginTop = '0'; e.textContent = txt; box.appendChild(e); };
+  if (matchMedia('(display-mode: standalone)').matches) return p(t('qaRunning'));
+  if (deferredInstall) {
+    p(t('qaCan'));
+    const b = document.createElement('button'); b.className = 'btn dark wide'; b.innerHTML = svgIcon('install') + `<span>${t('install')}</span>`; b.addEventListener('click', installApp); box.appendChild(b);
+    return;
+  }
+  if (isHosted) return p(t('qaHttps'));
+  p(t('qaFile')); p(t('qaPc'));
+}
+
+/* ------------------------------ files ------------------------------ */
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+function exportDesign() {
+  const d = { app: 'd11-label-studio', version: 2, label: state.label, elements: state.elements, vars: state.vars, print: state.print, assets: usedAssets() };
+  download('label-design.json', new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }));
+}
+function importDesignFile(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result); if (!o || !o.label || !Array.isArray(o.elements)) throw 0;
+      const lb = o.label;
+      if (o.version !== 2) o.elements = o.elements.map(e => Object.assign({ type: 'text' }, e));
+      applyDesign({ label: { len: clamp(+lb.len || 30, 10, 200), wid: clamp(+lb.wid || 14, 8, 20), orientation: lb.orientation === 'v' ? 'v' : 'h', border: lb.border || (lb.frame ? 'thin' : 'none'), cable: !!lb.cable, tail: +lb.tail || 35, tailSide: lb.tailSide === 'left' ? 'left' : 'right', split: lb.split === 1 ? 1 : 2, mirror: lb.mirror === 'flip' ? 'flip' : 'copy' }, elements: o.elements, vars: o.vars }, o.assets || {});
+      if (o.print) { Object.assign(state.print, o.print); syncPrintUI(); }
+    } catch { toast(t('errImport'), 'err'); }
+  };
+  fr.readAsText(file);
+}
+function exportPng() { renderMono(editorRC()).toBlob(b => download('label.png', b), 'image/png'); }
+
+/* ------------------------------ wire up ------------------------------ */
+document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML = svgIcon(n.dataset.icon); });
+document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
+  const ty = b.dataset.add;
+  if (ty === 'image') { replaceTarget = false; $('fileImage').click(); return; }
+  addElement(ty);
+}));
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('btnLang').addEventListener('click', () => { lang = lang === 'he' ? 'en' : 'he'; applyI18n(); scheduleSave(); });
+$('btnInstall').addEventListener('click', installApp);
+$('btnConnect').addEventListener('click', () => printer.connected ? printer.disconnect() : connectPrinter());
+$('btnConnect2').addEventListener('click', () => printer.connected ? printer.disconnect() : connectPrinter());
+$('btnPrint').addEventListener('click', doPrint); $('btnPrint2').addEventListener('click', doPrint);
+$('btnUndo').addEventListener('click', undo); $('btnRedo').addEventListener('click', redo);
+$('btnTemplates').addEventListener('click', openTemplates); $('btnCloseTpl').addEventListener('click', () => $('dlgTemplates').close()); $('btnSaveTpl').addEventListener('click', saveTemplate);
+$('btnZoomIn').addEventListener('click', () => { view.auto = false; view.zoom = clamp(view.zoom * 1.25, 2, 80); scheduleRender(); });
+$('btnZoomOut').addEventListener('click', () => { view.auto = false; view.zoom = clamp(view.zoom / 1.25, 2, 80); scheduleRender(); });
+$('btnZoomFit').addEventListener('click', () => { view.auto = true; scheduleRender(); });
+$('btnPreview').addEventListener('click', () => { view.mono = !view.mono; updateTopButtons(); scheduleRender(); });
+$('btnBatchPrev').addEventListener('click', () => { view.batch = Math.max(0, view.batch - 1); syncBatch(); syncElUI(true); scheduleRender(); });
+$('btnBatchNext').addEventListener('click', () => { view.batch = Math.min(batchCount() - 1, view.batch + 1); syncBatch(); syncElUI(true); scheduleRender(); });
+$('btnFront').addEventListener('click', () => moveLayer(1)); $('btnBack').addEventListener('click', () => moveLayer(-1));
+$('btnDup').addEventListener('click', duplicateSelected); $('btnDel').addEventListener('click', deleteSelected);
+$('btnFit').addEventListener('click', () => { fitSelected(); afterChange(); });
+$('btnReplaceImg').addEventListener('click', () => { replaceTarget = true; $('fileImage').click(); });
+$('btnFontUpload').addEventListener('click', () => $('fileFont').click());
+$('btnLocalFonts').addEventListener('click', queryFonts);
+$('fileImage').addEventListener('change', e => { if (e.target.files[0]) addImageFile(e.target.files[0]); e.target.value = ''; });
+$('fileFont').addEventListener('change', e => { if (e.target.files[0]) loadFontFile(e.target.files[0]); e.target.value = ''; });
+$('fileData').addEventListener('change', e => { if (e.target.files[0]) loadDataFile(e.target.files[0]); e.target.value = ''; });
+$('fileDesign').addEventListener('change', e => { if (e.target.files[0]) importDesignFile(e.target.files[0]); e.target.value = ''; });
+document.querySelectorAll('[data-snap]').forEach(b => b.addEventListener('click', () => snapSelected(b.dataset.snap)));
+
+// generic element property binding
+const elBody = $('elBody');
+function onElChange(target) {
+  const el = selected(); if (!el) return;
+  if (target.dataset.prop) {
+    const k = target.dataset.prop; let v = target.type === 'checkbox' ? target.checked : target.value;
+    if (target.type === 'number' || target.type === 'range') { v = parseFloat(v); if (!isFinite(v)) return; if (LIMITS[k]) v = clamp(v, LIMITS[k][0], LIMITS[k][1]); }
+    if (el.locked && (k === 'x' || k === 'y')) return;
+    el[k] = v;
+    if (k === 'qrType') syncElUI();
+    if (el.type === 'image' && el.keepAspect && (k === 'w' || k === 'h')) { const img = IMGS.get(el.src); if (img && img.naturalWidth) { const a = img.naturalWidth / img.naturalHeight; if (k === 'w') el.h = r2(el.w / a); else el.w = r2(el.h * a); } }
+    if (el.type === 'text' && el.autoFit && ['text', 'font', 'bold', 'italic', 'lineHeight', 'spacing', 'autoFit', 'rotation', 'vertical'].includes(k)) fitSelected(el, k === 'autoFit');
+  } else if (target.dataset.qf) { el.qf[target.dataset.qf] = target.type === 'checkbox' ? target.checked : target.value; }
+  syncBatch(); syncElUI(true); renderLayers(); scheduleRender(); scheduleCommit();
+}
+elBody.addEventListener('input', e => { if (e.target.matches('[data-prop],[data-qf]') && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') onElChange(e.target); });
+elBody.addEventListener('change', e => { if (e.target.matches('[data-prop],[data-qf]') && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) onElChange(e.target); });
+elBody.addEventListener('click', e => {
+  const b = e.target.closest('[data-toggle],[data-set]'); const el = selected(); if (!b || !el) return;
+  if (b.dataset.toggle) { el[b.dataset.toggle] = !el[b.dataset.toggle]; if (el.type === 'text' && el.autoFit && b.dataset.toggle !== 'locked') fitSelected(el, false); }
+  else { const v = b.hasAttribute('data-num') ? +b.dataset.val : b.dataset.val; el[b.dataset.set] = v; if (el.type === 'text' && el.autoFit) fitSelected(el, false); }
+  syncElUI(); renderLayers(); scheduleRender(); commit();
+});
+
+// label panel
+$('selPreset').addEventListener('change', e => {
+  const v = e.target.value; if (v === 'custom') return;
+  if (v[0] === 'c') { const [len, wid, tail] = v.slice(1).split('x').map(Number); setLabel({ len, wid, tail, cable: true }); }
+  else { const [len, wid] = v.split('x').map(Number); setLabel({ len, wid, cable: false }); }
+});
+$('numLen').addEventListener('change', e => setLabel({ len: clamp(+e.target.value || 30, 10, 200) }));
+$('numWid').addEventListener('change', e => setLabel({ wid: clamp(+e.target.value || 14, 8, 20) }));
+document.querySelectorAll('#segOrient button').forEach(b => b.addEventListener('click', () => { if (state.label.orientation !== b.dataset.orient) setLabel({ orientation: b.dataset.orient }); }));
+$('selBorder').addEventListener('change', e => { state.label.border = e.target.value; afterChange(); });
+$('chkCable').addEventListener('change', e => setLabel(e.target.checked ? { cable: true, len: Math.max(state.label.len, state.label.tail + 20) } : { cable: false }));
+$('numTail').addEventListener('change', e => setLabel({ tail: clamp(+e.target.value || 0, 0, state.label.len - 10) }));
+$('selTailSide').addEventListener('change', e => { state.label.tailSide = e.target.value; afterChange(); });
+$('selSplit').addEventListener('change', e => { const v = e.target.value; setLabel(v === '1' ? { split: 1 } : { split: 2, mirror: v.slice(1) }); });
+
+// data panel
+const varInput = (id, key, min, max) => $(id).addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (!isFinite(v)) return; state.vars[key] = clamp(v, min, max); syncBatch(); syncElUI(true); scheduleRender(); scheduleSave(); });
+varInput('nStart', 'nStart', -999999, 999999); varInput('nStep', 'nStep', -1000, 1000); varInput('nPad', 'nPad', 0, 10); varInput('nCount', 'nCount', 1, 999);
+$('selDateFmt').addEventListener('change', e => { state.vars.dateFmt = e.target.value; qrMemo.clear(); bcMemo.clear(); scheduleRender(); syncElUI(true); scheduleSave(); });
+$('selTimeFmt').addEventListener('change', e => { state.vars.timeFmt = e.target.value; scheduleRender(); scheduleSave(); });
+$('btnDataFile').addEventListener('click', () => $('fileData').click());
+$('btnDataPaste').addEventListener('click', () => { const v = $('dataPaste').value.trim(); if (!v) return; try { setData(parseDelimited(v), lang === 'he' ? 'טבלה מודבקת' : 'pasted table'); } catch { toast(t('errData'), 'err'); } });
+$('btnDataClear').addEventListener('click', () => { state.data = { headers: [], rows: [], name: '' }; view.batch = 0; syncDataUI(); syncAll(); scheduleSave(); });
+
+// print panel
+$('selModel').addEventListener('change', e => { state.printer.model = e.target.value; buildDensity(); updateStatus(); ditherMemo.clear(); scheduleRender(); scheduleSave(); });
+$('selTask').addEventListener('change', e => { state.printer.task = e.target.value; updateStatus(); scheduleSave(); });
+$('chkShowAll').addEventListener('change', e => { state.printer.showAll = e.target.checked; scheduleSave(); });
+$('numCopies').addEventListener('input', e => { state.print.copies = clamp(parseInt(e.target.value, 10) || 1, 1, 99); syncBatch(); scheduleSave(); });
+$('selDensity').addEventListener('change', e => { state.print.density = +e.target.value; scheduleSave(); });
+$('selLabelType').addEventListener('change', e => { state.print.labelType = +e.target.value; scheduleSave(); });
+$('rngThreshold').addEventListener('input', e => { state.print.threshold = +e.target.value; $('thVal').textContent = e.target.value; scheduleRender(); scheduleSave(); });
+$('chkMirror').addEventListener('change', e => { state.print.mirror = e.target.checked; scheduleRender(); scheduleSave(); });
+$('chkInvertAll').addEventListener('change', e => { state.print.invertAll = e.target.checked; scheduleRender(); scheduleSave(); });
+document.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.cal === 'x' ? 'offX' : 'offY', lim = k === 'offX' ? 10 : 3;
+  state.print[k] = clamp(r2((+state.print[k] || 0) + (+b.dataset.d)), -lim, lim); syncCalib(); scheduleRender(); saveLocal();
+}));
+$('btnCalReset').addEventListener('click', () => { state.print.offX = 0; state.print.offY = 0; syncCalib(); scheduleRender(); saveLocal(); });
+$('btnTestPrint').addEventListener('click', doTestPrint);
+$('btnSize').addEventListener('click', () => setTab('label'));
+$('btnExport').addEventListener('click', exportDesign); $('btnImport').addEventListener('click', () => $('fileDesign').click()); $('btnPng').addEventListener('click', exportPng);
+$('btnClearLocal').addEventListener('click', () => { try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_TPL); localStorage.removeItem(LS_SIZES); } catch {} toast(t('cleared')); });
+document.querySelector('pre.log').parentElement.addEventListener('toggle', () => logLine('i', 'log opened'));
+new ResizeObserver(() => { if (view.auto) scheduleRender(); }).observe($('stageWrap'));
+
+/* ------------------------------ start ------------------------------ */
+(function init() {
+  if (!loadLocal() || !state.elements.length) {
+    applyDesignSilently(BUILTIN[0][1]());
+    state.elements[0].text = t('defaultText');
+    fitSelected(state.elements[0], true);
+  }
+  setupPWA(); applyI18n(); setTab('el');
+  lastSnap = snap(); updateTopButtons();
+  if (document.fonts) document.fonts.ready.then(() => scheduleRender());
+})();
+function applyDesignSilently(d) {
+  state.label = Object.assign({}, state.label, d.label);
+  state.elements = d.elements.map(e => normalizeEl(Object.assign({}, e, { id: 0 })));
+  if (d.vars) Object.assign(state.vars, d.vars);
+}
+</script>
+</body>
+</html>
